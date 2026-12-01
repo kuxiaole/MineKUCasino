@@ -1,0 +1,83 @@
+# 积分兑换商店
+#
+# 推荐用游戏内界面改：/slot shop edit
+#   光标上拿着物品点空位 = 上架（物品原样保存，CraftEngine / MythicMobs 的自定义物品都行）
+#   点已有商品 = 改价格 / 名字 / 说明 / 数量 / 发货命令 / 排序 / 删除
+#
+# 手改也可以，改完执行 /slot admin reload 生效，不用重启：
+#   cost        需要多少积分（必须大于 0）
+#   item        自定义物品原件（界面写入的序列化数据，别手动改）
+#   icon        图标材质（自定义物品自动用物品本身，忽略这一项）
+#   amount      图标上显示的数量（省略则取发放数量）
+#   name        显示名；留空则用物品自带的名字
+#   lore        说明文字
+#   give        兑换后给的普通物品（没有 item 时才用）
+#   give-amount 给几个（默认 1）
+#   commands    额外执行的控制台命令，{player} 会替换成玩家名
+#
+# 界面最多摆 21 个商品，多出来的不会显示。
+
+title: '&8积分兑换'
+footer: '&7机器上每消费 10 KU币得 1 积分，六类机器都算'
+
+items:
+  name_tag:
+    cost: 50
+    icon: NAME_TAG
+    amount: 4
+    name: '&f命名牌 × 4'
+    lore:
+      - '&8给想留下名字的东西留个名字'
+    give: NAME_TAG
+    give-amount: 4
+
+  diamond:
+    cost: 200
+    icon: DIAMOND
+    amount: 8
+    name: '&b钻石 × 8'
+    lore:
+      - '&8挖得到，只是不必挖'
+    give: DIAMOND
+    give-amount: 8
+
+  golden_apple:
+    cost: 300
+    icon: ENCHANTED_GOLDEN_APPLE
+    amount: 2
+    name: '&6附魔金苹果 × 2'
+    lore:
+      - '&8一次续命，一次翻盘'
+    give: ENCHANTED_GOLDEN_APPLE
+    give-amount: 2
+
+  nether_star:
+    cost: 800
+    icon: NETHER_STAR
+    amount: 1
+    name: '&e下界之星'
+    lore:
+      - '&8凋灵掉的那一颗，这里也能换'
+    give: NETHER_STAR
+    give-amount: 1
+
+  netherite:
+    cost: 1500
+    icon: NETHERITE_INGOT
+    amount: 1
+    name: '&8下界合金锭'
+    lore:
+      - '&8烧不化，也打不烂'
+    give: NETHERITE_INGOT
+    give-amount: 1
+
+  # 自定义物品：在游戏里拿着它打开 /slot shop edit，点空位上架即可，不用写 ID。
+  # 一定要用命令发的东西（点券、权限之类）才需要下面这种写法：
+  # command_item:
+  #   cost: 300
+  #   icon: PAPER
+  #   name: '&d自定义物品'
+  #   lore:
+  #     - '&8把 xxx 换成你的命令'
+  #   commands:
+  #     - 'ce give {player} item_id 1'
