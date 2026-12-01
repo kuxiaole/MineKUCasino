@@ -699,15 +699,16 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                     + " &8| 实测 " + String.format("%.1f%%", m.actualRtp() * 100));
         }
         plugin.msg().raw(sender, " &8老虎机理论回收率 "
-                + String.format("%.2f%%", SlotMachineGame.returnRate() * 100)
-                + " · 中奖率 " + String.format("%.2f%%", SlotMachineGame.hitRate() * 100));
+                + String.format("%.2f%%", SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100)
+                + " · 中奖率 " + String.format("%.2f%%", SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100));
     }
 
     private void odds(CommandSender sender) {
         plugin.msg().raw(sender, "&8&m────────────&r &6&l摇奖机赔率表 &8&m────────────");
         plugin.msg().raw(sender, String.format(" &7理论回收率 &e%.2f%% &8| &7中奖率 &e%.2f%% &8| &7三连 &e%.2f%%",
-                SlotMachineGame.returnRate() * 100, SlotMachineGame.hitRate() * 100,
-                SlotMachineGame.tripleRate() * 100));
+                SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100,
+                SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100,
+                SlotMachineGame.tripleRate(plugin.cfg().slotJackpotChance) * 100));
         plugin.msg().raw(sender, " &8赔付线                              派彩");
         for (SlotMachineGame.Row row : SlotMachineGame.PAYTABLE) {
             plugin.msg().raw(sender, " &f" + row.pattern() + " &8| &e×" + row.multiplier());
@@ -721,7 +722,8 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
             return;
         }
         plugin.msg().send(sender, String.format("&a已重载：老虎机按默认赔率运行，回收率 &e%.2f%%&a，中奖率 &e%.2f%%&a。",
-                SlotMachineGame.returnRate() * 100, SlotMachineGame.hitRate() * 100));
+                SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100,
+                SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100));
     }
 
     /**

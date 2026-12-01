@@ -111,9 +111,9 @@ public final class SlotGui {
 
         int bet = plugin.betOf(player);
         inv.setItem(4, item(Material.SUNFLOWER, "&6&lMineKU Casino · 赔付表", List.of(
-                "&7理论回收率：&e" + String.format("%.2f%%", SlotMachineGame.returnRate() * 100),
-                "&7中奖率：&e" + String.format("%.2f%%", SlotMachineGame.hitRate() * 100)
-                        + " &7（三连 " + String.format("%.2f%%", SlotMachineGame.tripleRate() * 100) + "）",
+                "&7理论回收率：&e" + String.format("%.2f%%", SlotMachineGame.returnRate(cfg.slotJackpotChance) * 100),
+                "&7中奖率：&e" + String.format("%.2f%%", SlotMachineGame.hitRate(cfg.slotJackpotChance) * 100)
+                        + " &7（三连 " + String.format("%.2f%%", SlotMachineGame.tripleRate(cfg.slotJackpotChance) * 100) + "）",
                 "&7当前注额：&f" + bet + " KU币",
                 "&8按固定顺序匹配 8 条赔付线")));
 

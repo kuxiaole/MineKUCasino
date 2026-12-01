@@ -31,8 +31,10 @@ public final class SlotConfig {
     public int derbyChampion = 300;
     public int derbySecond = 100;
 
-    public List<Integer> tiers = new ArrayList<>(List.of(10, 50, 100, 500, 1000));
+    public List<Integer> tiers = new ArrayList<>(List.of(10, 50, 100, 500, 1000, 10000));
     public int defaultBet = 50;
+    /** 777 最高奖结果的保留概率；默认是原始概率的三分之一。 */
+    public double slotJackpotChance = 1.0 / 3.0;
     /** 派彩倍数达到这个值就全服播报（0 = 关闭播报）。 */
     public double broadcastMin = 5.0;
 
@@ -117,6 +119,14 @@ public final class SlotConfig {
         derbyChampion = Math.max(0, cfg.getInt("derby.champion-percent", derbyChampion));
         derbySecond = Math.max(0, cfg.getInt("derby.second-percent", derbySecond));
 
+        slotJackpotChance = cfg.getDouble("slot.jackpot-chance", slotJackpotChance);
+        if (Double.isNaN(slotJackpotChance) || Double.isInfinite(slotJackpotChance)
+                || slotJackpotChance < 0.0 || slotJackpotChance > 1.0) {
+            warnings.add("slot.jackpot-chance=" + slotJackpotChance
+                    + " 非法，已改回 0.333333（原始最高奖概率的三分之一）");
+            slotJackpotChance = 1.0 / 3.0;
+        }
+
         LinkedHashSet<Integer> tierSet = new LinkedHashSet<>();
         for (int t : cfg.getIntegerList("bet.tiers")) {
             if (t > 0) {
@@ -126,8 +136,8 @@ public final class SlotConfig {
             }
         }
         if (tierSet.isEmpty()) {
-            warnings.add("bet.tiers 为空，已回退默认 [10, 50, 100, 500, 1000]");
-            tierSet.addAll(List.of(10, 50, 100, 500, 1000));
+            warnings.add("bet.tiers 为空，已回退默认 [10, 50, 100, 500, 1000, 10000]");
+            tierSet.addAll(List.of(10, 50, 100, 500, 1000, 10000));
         }
         tiers = new ArrayList<>(tierSet);
         if (tiers.size() > 8) {

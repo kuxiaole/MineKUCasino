@@ -510,7 +510,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             // 调试挂着的「下一把必中」在这里取用：扣款已经成功，取完即删
             Debug.Entry dbg = debug.take(player.getUniqueId(), machine);
             SlotMachineGame.Spin spin = dbg == null
-                    ? SlotMachineGame.spin(random)
+                    ? SlotMachineGame.spin(random, config.slotJackpotChance)
                     : Debug.slotResult(dbg);
             new SpinTask(this, machine, player, bet, spin).begin();
         });
@@ -854,8 +854,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         }
         getLogger().info(String.format(
                 "老虎机 · 默认 8×8×8 停位表 · 回收率 %.2f%% · 中奖率 %.2f%% · 三连率 %.2f%%",
-                SlotMachineGame.returnRate() * 100, SlotMachineGame.hitRate() * 100,
-                SlotMachineGame.tripleRate() * 100));
+                SlotMachineGame.returnRate(config.slotJackpotChance) * 100,
+                SlotMachineGame.hitRate(config.slotJackpotChance) * 100,
+                SlotMachineGame.tripleRate(config.slotJackpotChance) * 100));
         getLogger().info(String.format(
                 "命运之轮 · 回收率 %.2f%% · 空转 %.0f%% · 有回报 %.0f%% · 赚到 %.0f%%（盘面倍率原样，除数 %d）",
                 WheelTable.rtp(config.wheelDivisor) * 100,

@@ -2,7 +2,10 @@ package com.minevegascasino.plugin;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class SlotMachineGameTest {
@@ -30,6 +33,27 @@ class SlotMachineGameTest {
         assertEquals(499.0 / 512.0, SlotMachineGame.returnRate(), 1e-12);
         assertEquals(140.0 / 512.0, SlotMachineGame.hitRate(), 1e-12);
         assertEquals(20.0 / 512.0, SlotMachineGame.tripleRate(), 1e-12);
+    }
+
+    @Test
+    void jackpotChanceScalesOnlyThe777Outcome() {
+        double chance = 1.0 / 3.0;
+        assertEquals((399.0 + 100.0 * chance) / 512.0,
+                SlotMachineGame.returnRate(chance), 1e-12);
+        assertEquals((139.0 + chance) / 512.0,
+                SlotMachineGame.hitRate(chance), 1e-12);
+        assertEquals((19.0 + chance) / 512.0,
+                SlotMachineGame.tripleRate(chance), 1e-12);
+    }
+
+    @Test
+    void reducedJackpotNeverProduces777WhenTheChanceIsZero() {
+        for (int i = 0; i < 200; i++) {
+            int[] symbols = SlotMachineGame.spin(new Random(i), 0.0).symbols();
+            assertFalse(symbols[0] == SlotMachineGame.SEVEN
+                    && symbols[1] == SlotMachineGame.SEVEN
+                    && symbols[2] == SlotMachineGame.SEVEN);
+        }
     }
 
     @Test

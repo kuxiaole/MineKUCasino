@@ -43,6 +43,8 @@ python build.py
 
 - `broadcast.min-multiplier`：高额中奖全服播报的最低倍率
 - `broadcast.min-payout`：高额中奖全服播报的最低派彩金额
+- `slot.jackpot-chance`：普通 slot 的 777 最高奖保留概率，默认 `0.3333333333`（原始概率的三分之一）
+- `bet.tiers`：下注档位，默认包含 `10000` KU币
 - `render-distance-multiplier`：展示实体的可视距离
 
 ## 第三方署名
