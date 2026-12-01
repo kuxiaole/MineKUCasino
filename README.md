@@ -23,7 +23,7 @@ MineKU Casino 是面向 Folia/Paper 26.2 的赌场玩法插件，使用 Vault Ec
 python build.py
 ```
 
-构建产物位于 `target/MineKUCasino-1.5.2.jar`。
+构建产物位于 `target/MineKUCasino-1.5.3.jar`。
 
 ## 部署
 

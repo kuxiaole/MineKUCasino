@@ -126,6 +126,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             onlineNames.put(player.getUniqueId(), player.getName());
         }
         saveDefaultConfig();
+        migrateBetTiers();
 
         config = new SlotConfig();
         config.load(getConfig(), getLogger());
@@ -824,6 +825,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         abortRunning();
 
         reloadConfig();
+        migrateBetTiers();
         config = new SlotConfig();
         config.load(getConfig(), getLogger());
         reportWarnings();
@@ -867,6 +869,27 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         for (String w : config.warnings) {
             getLogger().warning("[配置] " + w);
         }
+    }
+
+    /**
+     * 把旧版服务器配置升级到当前下注档位。Bukkit 的 saveDefaultConfig 不会把
+     * 新默认键合并进已经存在的 config.yml，因此旧服会一直缺少 10000 档。
+     */
+    private void migrateBetTiers() {
+        List<Integer> tiers = getConfig().getIntegerList("bet.tiers");
+        if (!tiers.isEmpty() && tiers.contains(10000)) {
+            return;
+        }
+        List<Integer> upgraded;
+        if (tiers.isEmpty()) {
+            upgraded = new ArrayList<>(List.of(10, 50, 100, 500, 1000, 10000));
+        } else {
+            upgraded = new ArrayList<>(tiers);
+            upgraded.add(10000);
+        }
+        getConfig().set("bet.tiers", upgraded);
+        saveConfig();
+        getLogger().info("[配置] 已更新 bet.tiers：" + upgraded + " KU币");
     }
 
     private void logSummary() {

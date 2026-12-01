@@ -1,5 +1,5 @@
 name: MineKUCasino
-version: 1.5.2
+version: 1.5.3
 main: com.minevegascasino.plugin.MineKUCasinoPlugin
 api-version: '26.2'
 prefix: MineKU Casino
