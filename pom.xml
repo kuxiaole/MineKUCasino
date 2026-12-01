@@ -6,7 +6,7 @@
 
     <groupId>com.minevegascasino</groupId>
     <artifactId>MineKUCasino</artifactId>
-    <version>1.5.1</version>
+    <version>1.5.2</version>
     <packaging>jar</packaging>
 
     <properties>
@@ -24,6 +24,10 @@
             <id>jitpack</id>
             <url>https://jitpack.io</url>
         </repository>
+        <repository>
+            <id>player-title</id>
+            <url>https://maven.cnb.cool/handyplus/maven/-/packages</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -37,6 +41,12 @@
             <groupId>com.github.MilkBowl</groupId>
             <artifactId>VaultAPI</artifactId>
             <version>1.7</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>cn.handyplus.title</groupId>
+            <artifactId>PlayerTitle</artifactId>
+            <version>5.5.8</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

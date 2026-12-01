@@ -6,10 +6,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +35,7 @@ import java.util.regex.Pattern;
 public final class Stats {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Pattern DAY_FILE = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})\\.csv$");
 
     private Stats() {
@@ -234,6 +237,78 @@ public final class Stats {
             }
         }
         return out;
+    }
+
+    /**
+     * 按玩家汇总流水，用于一次性初始化外部称号联动的历史净输赢。
+     * 只返回能解析出 UUID 的 BET 行；名字取该玩家最后一条流水里的名字。
+     */
+    public static Map<UUID, PlayerTotals> byPlayer(File dir) {
+        return byPlayer(dir, null);
+    }
+
+    /**
+     * As above, but only includes entries written before {@code before}; this allows startup
+     * history loading to run beside live settlements without counting a new round twice.
+     */
+    public static Map<UUID, PlayerTotals> byPlayer(File dir, LocalDateTime before) {
+        Map<UUID, PlayerTotals> out = new HashMap<>();
+        String beforeStamp = before == null ? null : before.format(STAMP);
+        for (File f : files(dir, null, null)) {
+            if (f == null || !f.isFile()) {
+                continue;
+            }
+            try (BufferedReader in = Files.newBufferedReader(f.toPath(), StandardCharsets.UTF_8)) {
+                String line;
+                boolean header = true;
+                while ((line = in.readLine()) != null) {
+                    if (header) {
+                        header = false;
+                        continue;
+                    }
+                    List<String> cols = split(line);
+                    long[] pair = bet(line, null, null, null);
+                    if (pair == null || cols.size() < 7) {
+                        continue;
+                    }
+                    if (beforeStamp != null && !cols.get(0).trim().isEmpty()
+                            && cols.get(0).trim().compareTo(beforeStamp) >= 0) {
+                        continue;
+                    }
+                    UUID id;
+                    try {
+                        id = UUID.fromString(cols.get(3).trim());
+                    } catch (IllegalArgumentException e) {
+                        continue;
+                    }
+                    String name = cols.get(2).trim();
+                    PlayerTotals old = out.get(id);
+                    long bet = old == null ? pair[0] : safeAdd(old.bet(), pair[0]);
+                    long pay = old == null ? pair[1] : safeAdd(old.pay(), pair[1]);
+                    out.put(id, new PlayerTotals(id, name, bet, pay));
+                }
+            } catch (IOException ignored) {
+                // 单天文件读不了就跳过，其余日期仍可用于初始化。
+            }
+        }
+        return out;
+    }
+
+    private static long safeAdd(long a, long b) {
+        if (b > 0 && a > Long.MAX_VALUE - b) {
+            return Long.MAX_VALUE;
+        }
+        if (b < 0 && a < Long.MIN_VALUE - b) {
+            return Long.MIN_VALUE;
+        }
+        return a + b;
+    }
+
+    /** 按玩家汇总的投入、派出和名字快照。 */
+    public record PlayerTotals(UUID id, String name, long bet, long pay) {
+        public long net() {
+            return pay - bet;
+        }
     }
 
     /** 机器显示名 → 机器类型；认不出来返回 null。 */

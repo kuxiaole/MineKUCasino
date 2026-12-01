@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 POM = ROOT / "pom.xml"
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 JAR = ROOT / "target" / f"MineKUCasino-{VERSION}.jar"
 
 

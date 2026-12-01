@@ -113,6 +113,17 @@ points:
   # 消费多少KU币得 1 积分（10 = 消费金额的十分之一）
   per: 10
 
+# PlayerTitle 联动：按全玩法累计净输赢自动授予称号。
+# 称号名不要写 []，插件会保留 PlayerTitle 的默认前后缀（例如 [ 赌神 ]）。
+titles:
+  enabled: true
+  # 玩家累计净赚达到这个数，授予赌神。
+  god-threshold: 500000
+  god-name: '§6§l赌神'
+  # 玩家累计净亏达到这个数，授予赌徒。
+  gambler-loss-threshold: 100000
+  gambler-name: '§c§l赌徒'
+
 msg:
   prefix: '&8[&6&lMineKU Casino&8] &r'
   no-money: '&cKU币不够，这一摇要 &e{bet} &cKU币。'

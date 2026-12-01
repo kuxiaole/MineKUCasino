@@ -1,5 +1,5 @@
 name: MineKUCasino
-version: 1.5.1
+version: 1.5.2
 main: com.minevegascasino.plugin.MineKUCasinoPlugin
 api-version: '26.2'
 prefix: MineKU Casino
@@ -7,7 +7,7 @@ prefix: MineKU Casino
 folia-supported: true
 author: 星冕服务器
 description: MineKU Casino —— Folia 服务器赌场插件，七种可摆放机台与 Vault KU币下注
-softdepend: [Vault, XConomy]
+softdepend: [Vault, XConomy, PlayerTitle]
 
 commands:
   slot:

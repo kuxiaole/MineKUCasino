@@ -30,7 +30,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
 
     private static MineKUCasinoPlugin instance;
 
-    private SlotConfig config = new SlotConfig();
+    private volatile SlotConfig config = new SlotConfig();
     private MachineManager machines;
     private Eco eco;
     private Msg msg;
@@ -39,6 +39,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
     private Points points;
     private Shop shop;
     private ChatInput chat;
+    private PlayerTitleBridge titles;
     /** 管理员调试：谁下一把在哪台机器上必中（只存内存，重载即清）。 */
     private final Debug debug = new Debug();
 
@@ -105,6 +106,11 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         return chat;
     }
 
+    /** PlayerTitle 自动称号联动；PlayerTitle 未安装时不会启用。 */
+    public PlayerTitleBridge titles() {
+        return titles;
+    }
+
     /** 管理员调试（下一把必中）。 */
     public Debug debug() {
         return debug;
@@ -148,6 +154,8 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         // 流水与积分要先于游戏任务就位：玩家第一局结算就会用到
         ledger = new Ledger(this);
         ledger.start();
+        titles = new PlayerTitleBridge(this);
+        titles.start();
         points = new Points(this);
         points.load();
         shop = new Shop();
@@ -193,6 +201,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             if (points != null) {
                 points.tick();
             }
+            if (titles != null) {
+                titles.tick();
+            }
             if (++auditTick % AUDIT_EVERY == 0) {
                 logEntityAudit();
             }
@@ -220,6 +231,10 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         }
         if (points != null) {
             points.saveNow();
+        }
+        if (titles != null) {
+            titles.close();
+            titles = null;
         }
         if (ledger != null) {
             ledger.close();
@@ -663,6 +678,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         if (machine == null || id == null || bet <= 0) {
             return 0L;
         }
+        if (titles != null) {
+            titles.record(id, name, bet, pay);
+        }
         long gain = points == null ? 0L : points.earn(id, name, bet);
         if (ledger != null) {
             ledger.bet(id, name, machine, bet, pay, gain, note);
@@ -817,6 +835,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         // 流水开关是缓存字段，重载时同步一次（含「关→开」时补回后台刷盘任务）
         if (ledger != null) {
             ledger.applyConfig(config);
+        }
+        if (titles != null) {
+            titles.applyConfig();
         }
 
         if (machines != null) {

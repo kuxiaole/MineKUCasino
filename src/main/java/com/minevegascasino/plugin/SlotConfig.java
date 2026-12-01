@@ -97,6 +97,13 @@ public final class SlotConfig {
     /** 消费多少KU币得 1 积分（10 = 消费金额的十分之一）。 */
     public int pointsPer = 10;
 
+    // ---- PlayerTitle 联动 ----
+    public boolean titlesEnabled = true;
+    public long titleGodThreshold = 500_000L;
+    public String titleGodName = "§6§l赌神";
+    public long titleGamblerLossThreshold = 100_000L;
+    public String titleGamblerName = "§c§l赌徒";
+
     public void load(FileConfiguration cfg, Logger log) {
         warnings.clear();
 
@@ -184,6 +191,13 @@ public final class SlotConfig {
             per = 10;
         }
         pointsPer = per;
+
+        titlesEnabled = cfg.getBoolean("titles.enabled", titlesEnabled);
+        titleGodThreshold = Math.max(1L, cfg.getLong("titles.god-threshold", titleGodThreshold));
+        titleGodName = cfg.getString("titles.god-name", titleGodName);
+        titleGamblerLossThreshold = Math.max(1L,
+                cfg.getLong("titles.gambler-loss-threshold", titleGamblerLossThreshold));
+        titleGamblerName = cfg.getString("titles.gambler-name", titleGamblerName);
 
         prefix = cfg.getString("msg.prefix", prefix);
         msgNoMoney = cfg.getString("msg.no-money", msgNoMoney);
