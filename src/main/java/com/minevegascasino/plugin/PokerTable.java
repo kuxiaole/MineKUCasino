@@ -170,7 +170,7 @@ public final class PokerTable {
     public static String resultName(int result) {
         return switch (result) {
             case WIN -> "赢";
-            case NO_QUALIFY -> "庄家不够牌";
+            case NO_QUALIFY -> "系统方不够牌";
             case PUSH -> "和局";
             case FOLD -> "弃牌";
             default -> "输";

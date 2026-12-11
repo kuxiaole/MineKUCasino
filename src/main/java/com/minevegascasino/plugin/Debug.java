@@ -100,7 +100,7 @@ public final class Debug {
                 int n = SlotMachineGame.SYMBOLS;
                 int idx = top || follow ? bestTriple(cfg) : symbolIndex(cfg, t);
                 if (idx < 0 || idx >= n) {
-                    throw new IllegalArgumentException("老虎机的目标写 max，或 1~" + n + " 的符号编号 / 符号名");
+                    throw new IllegalArgumentException("转轴机的目标写 max，或 1~" + n + " 的符号编号 / 符号名");
                 }
                 pick = idx;
                 label = "三连 · " + SlotMachineGame.symbolName(idx)
@@ -119,7 +119,7 @@ public final class Debug {
             case ROULETTE -> {
                 if (follow) {
                     pick = FOLLOW;
-                    label = "落在你押的颜色上";
+                    label = "落在你选择的颜色上";
                 } else {
                     int color = top ? RouletteTable.GREEN : rouletteColor(t);
                     pick = color;
@@ -130,7 +130,7 @@ public final class Debug {
             case DERBY -> {
                 if (top || follow) {
                     pick = FOLLOW;
-                    label = "你押的那条道夺冠 &8(" + cfg.derbyChampion / 100.0 + "x)";
+                    label = "你选择的那条道夺冠 &8(" + cfg.derbyChampion / 100.0 + "x)";
                 } else {
                     int lane = number(t, 1, RacePlan.LANES) - 1;
                     pick = lane;
@@ -188,7 +188,7 @@ public final class Debug {
             case "红", "red", "1" -> RouletteTable.RED;
             case "黑", "black", "2" -> RouletteTable.BLACK;
             case "绿", "green", "0", "3" -> RouletteTable.GREEN;
-            default -> throw new IllegalArgumentException("轮盘赌桌的目标写 max / hit，或 红(1) 黑(2) 绿(3)");
+            default -> throw new IllegalArgumentException("色彩转盘的目标写 max / hit，或 红(1) 黑(2) 绿(3)");
         };
     }
 

@@ -43,7 +43,7 @@ public final class RouletteGui {
     public static void open(MineKUCasinoPlugin plugin, Player player, Machine machine) {
         SlotConfig cfg = plugin.cfg();
         Holder holder = new Holder(machine);
-        Inventory inv = Bukkit.createInventory(holder, 27, Msg.c("&8轮盘赌桌 · " + machine.name));
+        Inventory inv = Bukkit.createInventory(holder, 27, Msg.c("&8色彩转盘 · " + machine.name));
         holder.bind(inv);
 
         WheelGui.fillDark(inv);
@@ -51,18 +51,12 @@ public final class RouletteGui {
         int bet = plugin.betOf(player);
         int color = plugin.colorOf(player);
 
-        inv.setItem(0, WheelGui.item(Material.BOOK, "&e&l怎么玩", List.of(
-                "&7先押一个颜色，再点开转",
-                "&7球停在哪一格，就按那一格的颜色结算",
-                "",
-                "&7押中红 / 黑：&e" + RouletteTable.multiplierText(RouletteTable.RED) + "x &7注额",
-                "&7押中单零：&e" + RouletteTable.multiplierText(RouletteTable.GREEN) + "x &7注额",
-                "&7红 18 格 · 黑 18 格 · 只有 0 是绿的")));
+        OddsGui.addEntry(inv);
 
-        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l轮盘赌桌", List.of(
+        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l色彩转盘", List.of(
                 "&7你的KU币：&f" + WheelGui.fmt(plugin.eco().balance(player)),
-                "&7当前注额：&e" + bet,
-                "&7押的颜色：" + RouletteTable.colorTag(color) + RouletteTable.betName(color),
+                "&7当前投入额：&e" + bet,
+                "&7选择的颜色：" + RouletteTable.colorTag(color) + RouletteTable.betName(color),
                 "",
                 "&7本机累计：&f" + machine.spins + " &7转 / 投入 &f" + WheelGui.fmt(machine.moneyIn)
                         + " &7/ 派出 &f" + WheelGui.fmt(machine.moneyOut),
@@ -85,16 +79,16 @@ public final class RouletteGui {
             List<String> lore = new ArrayList<>();
             lore.add("&7" + count + " / 37 格 · 命中 &f"
                     + String.format("%.1f%%", RouletteTable.probability(c) * 100));
-            lore.add("&7押中可得 &e" + (long) Math.round(bet * RouletteTable.multiplier(c)) + " &7KU币");
+            lore.add("&7选中可得 &e" + (long) Math.round(bet * RouletteTable.multiplier(c)) + " &7KU币");
             lore.add("");
-            lore.add(on ? "&a✔ 你现在押的就是这个" : "&7点一下押这个");
+            lore.add(on ? "&a✔ 你现在选择的就是这个" : "&7点击选择这个");
             inv.setItem(18 + c, WheelGui.item(ICON[c],
                     (on ? "&a&l▶ " : "&f") + RouletteTable.betName(c), lore));
         }
 
         inv.setItem(WheelGui.ACTION_SLOT, WheelGui.item(Material.GOLD_INGOT, "&6&l开转", List.of(
-                "&7押 " + RouletteTable.colorTag(color) + RouletteTable.betName(color),
-                "&7注额 &e" + bet + " &7KU币",
+                "&7选择 " + RouletteTable.colorTag(color) + RouletteTable.betName(color),
+                "&7投入额 &e" + bet + " &7KU币",
                 "",
                 "&8点一下就开转，落袋在开转前已定好")));
 

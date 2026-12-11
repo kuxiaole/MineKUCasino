@@ -205,7 +205,7 @@ public final class PokerTask implements Runnable, GameTask {
     public void begin() {
         machine.busy = true;
         plugin.track(this);
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 发牌中");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 发牌中");
 
         // 一局最多发 9 张，不够就重洗
         if (shoe.needsShuffle(9)) {
@@ -264,7 +264,7 @@ public final class PokerTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 扑克动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 扑克动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -351,7 +351,7 @@ public final class PokerTask implements Runnable, GameTask {
     private void openTurn() {
         phase = PHASE_TURN;
         turnDeadline = frame + TURN_TIMEOUT;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 轮到你了");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 轮到你了");
         play(Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.4f);
         Player p = online();
         Sched.player(plugin, p, () -> {
@@ -369,18 +369,13 @@ public final class PokerTask implements Runnable, GameTask {
             fold();
             return;
         }
-        if (!plugin.eco().has(p, callCost())) {
-            plugin.msg().send(p, "&cKU币不够加注，只能弃牌。");
-            return;
-        }
-        if (!plugin.eco().take(p, callCost())) {
-            plugin.msg().send(p, "&c扣款失败，这次没加成。");
+        if (!plugin.takeGameFunds(p, callCost(), "追加投入")) {
             return;
         }
         charge += callCost();
         called = true;
         phase = PHASE_BOARD;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 开最后两张");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 开最后两张");
 
         flights.add(new Flight(frame + 2, pkSlotBoard(3), board[3], PokerLayout.boardCard(3)));
         flights.add(new Flight(frame + 2 + DEAL_GAP, pkSlotBoard(4), board[4], PokerLayout.boardCard(4)));
@@ -405,14 +400,14 @@ public final class PokerTask implements Runnable, GameTask {
         result = PokerTable.FOLD;
         phase = PHASE_RESULT;
         resultUntil = frame + RESULT_HOLD;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &7&l▶ 弃牌");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &7&l▶ 弃牌");
         settleMoney(0);
         announce();
     }
 
     private void startShowdown() {
         phase = PHASE_SHOWDOWN;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 开牌");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 开牌");
         // 先翻庄家第二张，再翻第一张（按默认规则）
         plugin.machines().setPokerCard(machine, pkSlotDealer(1), dealer[1],
                 PokerLayout.dealerCard(1)[0], PokerLayout.dealerCard(1)[1],
@@ -460,7 +455,7 @@ public final class PokerTask implements Runnable, GameTask {
                     pay > 0 ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BELL,
                     0.9f, pay > 0 ? 1.1f : 0.8f);
         }
-        plugin.machines().setLabel(machine, "&6&l德州扑克 "
+        plugin.machines().setLabel(machine, "&6&l扑克对战 "
                 + PokerTable.resultTag(result) + "&l▶ " + PokerTable.resultName(result));
 
         settleMoney(pay);
@@ -505,10 +500,10 @@ public final class PokerTask implements Runnable, GameTask {
 
         Sched.player(plugin, p, () -> {
             if (result == PokerTable.FOLD) {
-                plugin.msg().send(p, Msg.c("&7这把弃了，底注 &f" + charge + " &7KU币归庄家。"));
-                showResult(p, "&8&l弃牌", Msg.c("&7底注 &f" + ante + " &7KU币" + pointSuffix()));
+                plugin.msg().send(p, Msg.c("&7这把弃了，基础投入 &f" + charge + " &7KU币归系统方。"));
+                showResult(p, "&8&l弃牌", Msg.c("&7基础投入 &f" + ante + " &7KU币" + pointSuffix()));
             } else {
-                String line = Msg.c("&7你 &f" + mine + " &7对庄家 &f"
+                String line = Msg.c("&7你 &f" + mine + " &7对系统方 &f"
                         + PokerTable.categoryName(dealerScore));
                 if (pay > 0) {
                     plugin.msg().send(p, Msg.fill(plugin.cfg().msgWin, "line", line,
@@ -517,7 +512,7 @@ public final class PokerTask implements Runnable, GameTask {
                             Msg.c("&f+" + pay + " &fKU币 · &7" + mine + pointSuffix()));
                 } else {
                     plugin.msg().send(p, Msg.c(line + " &7· " + PokerTable.resultTag(result)
-                            + PokerTable.resultName(result) + "&7，没有回奖。"));
+                            + PokerTable.resultName(result) + "&7，没有返还。"));
                     showResult(p, "&8&l" + PokerTable.resultName(result),
                             Msg.c(line + pointSuffix()));
                 }
@@ -612,8 +607,8 @@ public final class PokerTask implements Runnable, GameTask {
         Player p = online();
         Sched.player(plugin, p, () -> {
             plugin.msg().send(p, refunded
-                    ? "&e机器维护，这一局已取消，押注 &f" + charge + " &eKU币已退回。"
-                    : "&c机器维护，这一局已取消，但押注退回失败，请联系管理员。");
+                    ? "&e机器维护，这一局已取消，参与 &f" + charge + " &eKU币已退回。"
+                    : "&c机器维护，这一局已取消，但参与退回失败，请联系管理员。");
         });
     }
 }

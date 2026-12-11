@@ -87,7 +87,7 @@ public final class Listeners implements Listener {
 
         Player player = event.getPlayer();
         if (!player.hasPermission("minevegascasino.admin")) {
-            plugin.msg().send(player, "&c只有管理员可以摆放赌场机台。");
+            plugin.msg().send(player, "&c只有管理员可以摆放游艺中心机台。");
             return;
         }
         if (event.getBlockFace() != org.bukkit.block.BlockFace.UP) {
@@ -178,7 +178,7 @@ public final class Listeners implements Listener {
         Player player = event.getPlayer();
         Runnable open = () -> {
         if (!player.hasPermission("minevegascasino.use")) {
-            plugin.msg().send(player, "&c你没有使用赌场机器的权限。");
+            plugin.msg().send(player, "&c你没有使用游艺中心机器的权限。");
             return;
         }
         // 判定框给得再贴，实体交互距离本身还有 3 米，隔着好几格照样点得到 ——
@@ -265,7 +265,9 @@ public final class Listeners implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (holder instanceof SlotGui.Holder gui) {
+        if (holder instanceof OddsGui.Holder gui) {
+            OddsGui.click(plugin, player, event, top, gui);
+        } else if (holder instanceof SlotGui.Holder gui) {
             clickSlot(plugin, player, event, top, gui);
         } else if (holder instanceof WheelGui.Holder gui) {
             clickWheel(plugin, player, event, top, gui);
@@ -415,6 +417,10 @@ public final class Listeners implements Listener {
         int slot = event.getRawSlot();
         SlotConfig cfg = plugin.cfg();
 
+        if (slot == 0) {
+            nextTick(player, () -> OddsGui.open(plugin, player, gui.machine.kind, gui.machine, false));
+            return;
+        }
         if (slot == RankGui.ENTRY_SLOT) {
             nextTick(player, () -> RankGui.open(plugin, player, gui.machine));
             return;
@@ -454,6 +460,10 @@ public final class Listeners implements Listener {
         int slot = event.getRawSlot();
         SlotConfig cfg = plugin.cfg();
 
+        if (slot == 0) {
+            nextTick(player, () -> OddsGui.open(plugin, player, gui.machine.kind, gui.machine, false));
+            return;
+        }
         if (slot == RankGui.ENTRY_SLOT) {
             nextTick(player, () -> RankGui.open(plugin, player, gui.machine));
             return;
@@ -486,6 +496,10 @@ public final class Listeners implements Listener {
         int slot = event.getRawSlot();
         SlotConfig cfg = plugin.cfg();
 
+        if (slot == 0) {
+            nextTick(player, () -> OddsGui.open(plugin, player, gui.machine.kind, gui.machine, false));
+            return;
+        }
         if (slot == RankGui.ENTRY_SLOT) {
             nextTick(player, () -> RankGui.open(plugin, player, gui.machine));
             return;
@@ -556,6 +570,10 @@ public final class Listeners implements Listener {
         }
 
         SlotConfig cfg = plugin.cfg();
+        if (slot == 0) {
+            nextTick(player, () -> OddsGui.open(plugin, player, gui.machine.kind, gui.machine, false));
+            return;
+        }
         if (slot == RankGui.ENTRY_SLOT) {
             nextTick(player, () -> RankGui.open(plugin, player, gui.machine));
             return;
@@ -617,6 +635,10 @@ public final class Listeners implements Listener {
         }
 
         SlotConfig cfg = plugin.cfg();
+        if (slot == 0 || slot == 26) {
+            nextTick(player, () -> OddsGui.open(plugin, player, gui.machine.kind, gui.machine, true));
+            return;
+        }
         if (slot == RankGui.ENTRY_SLOT) {
             nextTick(player, () -> RankGui.open(plugin, player, gui.machine));
             return;
@@ -675,6 +697,9 @@ public final class Listeners implements Listener {
                 || holder instanceof RouletteGui.Holder
                 || holder instanceof BlackjackGui.Holder
                 || holder instanceof PokerGui.Holder
+                || holder instanceof PokerLobby.Holder
+                || holder instanceof PokerRound.Holder
+                || holder instanceof OddsGui.Holder
                 || holder instanceof RankGui.Holder
                 || holder instanceof PointsGui.Holder
                 || holder instanceof ShopEdit.ListHolder

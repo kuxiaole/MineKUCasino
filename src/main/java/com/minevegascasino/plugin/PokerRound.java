@@ -13,6 +13,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -183,14 +184,17 @@ public final class PokerRound implements Runnable, GameTask {
             return false;
         }
         int unit = Math.max(1, ante);
+        LocalDate chargeDay = LocalDate.now();
         List<Player> charged = new ArrayList<>(sitters.size());
         for (Sit s : sitters) {
             Player p = s.player();
-            if (!plugin.eco().has(p, unit) || !plugin.eco().take(p, unit)) {
+            if (!plugin.takeGameFunds(p, unit, "加入本局", chargeDay)) {
                 for (Player back : charged) {
-                    plugin.eco().give(back, unit);
+                    if (plugin.eco().give(back, unit)) {
+                        plugin.releaseDailySpend(back.getUniqueId(), unit, chargeDay);
+                    }
                 }
-                tell(plugin, p, "&c底注 &f" + unit + " &c扣款失败，这桌取消了。");
+                tell(plugin, p, "&c基础投入 &f" + unit + " &c扣款失败，这桌取消了。");
                 return false;
             }
             charged.add(p);
@@ -206,7 +210,7 @@ public final class PokerRound implements Runnable, GameTask {
 
     private void begin() {
         plugin.track(this);
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 发牌中");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 发牌中");
 
         int need = seats.size() * 2 + 5;
         if (shoe.needsShuffle(need)) {
@@ -237,7 +241,7 @@ public final class PokerRound implements Runnable, GameTask {
         for (Seat seat : seats) {
             Player p = seat.online();
             if (p != null) {
-                tell(plugin, p, "&6&l德州扑克 &7开局，底注 &f" + ante
+                tell(plugin, p, "&6&l扑克对战 &7开局，基础投入 &f" + ante
                         + " &7，同桌 &f" + seats.size() + " &7人，你坐 " + (seat.index + 1)
                         + " 号位（" + PokerLobby.seatName(seat.index) + "）。");
             }
@@ -263,7 +267,7 @@ public final class PokerRound implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 多人扑克异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 多人扑克异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -297,7 +301,7 @@ public final class PokerRound implements Runnable, GameTask {
                     return;
                 }
                 if (current != null && current.online() == null) {
-                    plugin.machines().setLabel(machine, "&6&l德州扑克 &7&l▶ " + current.name + " 掉线");
+                    plugin.machines().setLabel(machine, "&6&l扑克对战 &7&l▶ " + current.name + " 掉线");
                     foldSeat(current, true);
                 } else if (frame > turnDeadline && current != null) {
                     Player late = current.online();
@@ -371,7 +375,7 @@ public final class PokerRound implements Runnable, GameTask {
     private void openTurnFor(Seat seat) {
         current = seat;
         turnDeadline = frame + TURN_TIMEOUT;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 等 " + seat.name);
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 等 " + seat.name);
         play(Sound.BLOCK_NOTE_BLOCK_PLING, 0.4f, 1.4f);
 
         Player p = seat.online();
@@ -403,15 +407,15 @@ public final class PokerRound implements Runnable, GameTask {
             foldSeat(seat, true);
             return;
         }
-        if (!plugin.eco().has(p, ante) || !plugin.eco().take(p, ante)) {
-            tell(plugin, p, "&cKU币不够跟注，只能弃牌。");
+        if (!plugin.takeGameFunds(p, ante, "跟进")) {
+            tell(plugin, p, "&c本次无法跟进，只能弃牌。");
             foldSeat(seat, true);
             return;
         }
         seat.paid += ante;
         seat.acted = true;
         closeTurnGui(seat);
-        tell(plugin, p, "&a你跟注 &f" + ante + " &aKU币，现在池里 &f" + pot() + " &aKU币。");
+        tell(plugin, p, "&a你跟进 &f" + ante + " &aKU币，现在池里 &f" + pot() + " &aKU币。");
         play(Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1.6f);
         advance();
     }
@@ -498,12 +502,12 @@ public final class PokerRound implements Runnable, GameTask {
         }
         if (aliveCount() <= 1) {
             phase = PHASE_SHOWDOWN;
-            plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 收池");
+            plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 收池");
             startShowdown();
             return;
         }
         phase = PHASE_BOARD;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 转牌 · 河牌");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 转牌 · 河牌");
         flights.add(new Flight(frame + 2, boardSlot(3), board[3], PokerLayout.boardCard(3)));
         flights.add(new Flight(frame + 2 + DEAL_GAP, boardSlot(4), board[4], PokerLayout.boardCard(4)));
         boardCount = 5;
@@ -513,7 +517,7 @@ public final class PokerRound implements Runnable, GameTask {
 
     private void startShowdown() {
         phase = PHASE_SHOWDOWN;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ 摊牌");
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ 摊牌");
         for (Seat seat : alive()) {
             for (int i = 0; i < 2; i++) {
                 double[] at = PokerLayout.seatCard(seat.index, i);
@@ -586,7 +590,7 @@ public final class PokerRound implements Runnable, GameTask {
         plugin.requestSave();
 
         String top = winners.isEmpty() ? "无" : winners.get(0).name;
-        plugin.machines().setLabel(machine, "&6&l德州扑克 &e&l▶ " + top + " 赢 &f" + payout);
+        plugin.machines().setLabel(machine, "&6&l扑克对战 &e&l▶ " + top + " 赢 &f" + payout);
         announce(winners, pool, payout);
     }
 
@@ -749,24 +753,24 @@ public final class PokerRound implements Runnable, GameTask {
         mine.add("&7公共牌：" + boardLine(round));
         mine.add("");
         mine.add("&7池子：&e" + pot + " &7KU币");
-        mine.add("&7跟注后池子：&e" + after + " &7KU币");
+        mine.add("&7跟进后池子：&e" + after + " &7KU币");
         mine.add("&7赢家能拿：&e" + (long) Math.floor(after * PokerTable.MULTI_PAYOUT));
         inv.setItem(4, WheelGui.item(Material.PAPER, "&6&l你的牌", mine));
 
         boolean afford = plugin.eco().has(player, round.ante());
         boolean act = round.canAct(seat.id);
         List<String> callLore = new ArrayList<>();
-        callLore.add("&7再押 &e" + round.ante() + " &7KU币，继续比牌");
+        callLore.add("&7追加 &e" + round.ante() + " &7KU币，继续比牌");
         callLore.add("&7你这一把已投：&f" + seat.paid);
         callLore.add("");
         if (!act) {
             callLore.add("&8还没轮到你");
         } else {
-            callLore.add(afford ? "&7跟注后这一把总共投 &e" + (seat.paid + round.ante())
+            callLore.add(afford ? "&7跟进后这一把总共投 &e" + (seat.paid + round.ante())
                     : "&cKU币不够，只能弃牌");
         }
         inv.setItem(11, WheelGui.item(act && afford ? Material.LIME_CONCRETE : Material.GRAY_CONCRETE,
-                act && afford ? "&a&l跟注" : "&8跟注", callLore));
+                act && afford ? "&a&l跟进" : "&8跟进", callLore));
 
         inv.setItem(13, WheelGui.item(act ? Material.RED_CONCRETE : Material.GRAY_CONCRETE,
                 act ? "&c&l弃牌" : "&8弃牌", List.of(
@@ -785,7 +789,7 @@ public final class PokerRound implements Runnable, GameTask {
                 "&7牌还在桌上，右键桌子可以再打开",
                 "&730 秒不操作会自动弃牌")));
         inv.setItem(26, WheelGui.item(Material.CLOCK, "&7限时 &f" + TURN_SECONDS + " &7秒",
-                List.of("&7点跟注 / 弃牌继续", "&8超时按弃牌处理")));
+                List.of("&7点跟进 / 弃牌继续", "&8超时按弃牌处理")));
 
         player.openInventory(inv);
     }
@@ -917,8 +921,8 @@ public final class PokerRound implements Runnable, GameTask {
                 boolean refunded = back;
                 Sched.player(plugin, p, () -> {
                     plugin.msg().send(p, refunded
-                            ? "&e机器维护，这一局已取消，押注 &f" + seat.paid + " &eKU币已退回。"
-                            : "&c机器维护，这一局已取消，但押注退回失败，请联系管理员。");
+                            ? "&e机器维护，这一局已取消，参与 &f" + seat.paid + " &eKU币已退回。"
+                            : "&c机器维护，这一局已取消，但参与退回失败，请联系管理员。");
                     closeGuiFor(p);
                 });
             }

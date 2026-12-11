@@ -149,7 +149,7 @@ public final class Sched {
         try {
             entity.getScheduler().run(plugin, task -> runGuarded(plugin, body), null);
         } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "[赌场] 实体线程调度失败", e);
+            plugin.getLogger().log(Level.WARNING, "[游艺中心] 实体线程调度失败", e);
         }
     }
 
@@ -165,7 +165,7 @@ public final class Sched {
         try {
             entity.getScheduler().runDelayed(plugin, task -> runGuarded(plugin, body), null, safeDelay);
         } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "[赌场] 实体延时调度失败", e);
+            plugin.getLogger().log(Level.WARNING, "[游艺中心] 实体延时调度失败", e);
         }
     }
 
@@ -211,7 +211,7 @@ public final class Sched {
         try {
             body.run();
         } catch (Throwable error) {
-            plugin.getLogger().log(Level.SEVERE, "[赌场] 定时任务异常", error);
+            plugin.getLogger().log(Level.SEVERE, "[游艺中心] 定时任务异常", error);
         }
     }
 

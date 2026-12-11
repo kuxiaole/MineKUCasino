@@ -63,7 +63,7 @@ public final class RouletteTask implements Runnable, GameTask {
     public void begin() {
         machine.busy = true;
         plugin.track(this);
-        plugin.machines().setLabel(machine, "&6&l轮盘赌桌 &e&l▶ 开转中");
+        plugin.machines().setLabel(machine, "&6&l色彩转盘 &e&l▶ 开转中");
         play(Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.6f, 1.3f);
         handle = Sched.timerAt(plugin, machine.at(), this, 1L, 1L);
     }
@@ -74,7 +74,7 @@ public final class RouletteTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -160,8 +160,8 @@ public final class RouletteTask implements Runnable, GameTask {
                 showResult(p, Msg.c("&e&l" + landed + " &f" + pocket),
                         Msg.c("&f+" + pay + " &fKU币"));
             } else {
-                plugin.msg().send(p, Msg.c(line + " &7· 你押的是 &f"
-                        + RouletteTable.colorName(color) + "&7，没有回奖。"));
+                plugin.msg().send(p, Msg.c(line + " &7· 你选择的是 &f"
+                        + RouletteTable.colorName(color) + "&7，没有返还。"));
                 showResult(p, Msg.c("&8&l没　中"), Msg.c("&7落在 " + tag + landed + " &7#" + pocket));
             }
         });
@@ -171,7 +171,7 @@ public final class RouletteTask implements Runnable, GameTask {
         if (pay > 0 && bcfg.broadcastMin > 0 && rouletteMult >= bcfg.broadcastMin
                 && pay >= bcfg.broadcastMinPay) {
             Sched.broadcast(plugin, Msg.c("&8[&6&l轮盘&8] &r&e" + playerName
-                    + " &f在 &6" + machine.name + " &f押中 " + RouletteTable.colorTag(color)
+                    + " &f在 &6" + machine.name + " &f选中 " + RouletteTable.colorTag(color)
                     + RouletteTable.betName(color) + " &f· &6" + WheelGui.fmt(rouletteMult)
                     + " 倍&f，抱走 &6" + pay + " &fKU币！"));
         }
@@ -230,13 +230,13 @@ public final class RouletteTask implements Runnable, GameTask {
             return;
         }
         boolean refunded = plugin.eco().give(Bukkit.getOfflinePlayer(playerId), bet);
-        plugin.getLogger().warning("[轮盘赌桌中断] " + playerName + " @ " + machine.name
-                + " 退还注额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
+        plugin.getLogger().warning("[色彩转盘中断] " + playerName + " @ " + machine.name
+                + " 退还投入额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
         Player p = online();
         Sched.player(plugin, p, () -> {
             plugin.msg().send(p, refunded
-                    ? "&e机器维护，这一转已取消，注额 &f" + bet + " &eKU币已退回。"
-                    : "&c机器维护，这一转已取消，但注额退回失败，请联系管理员。");
+                    ? "&e机器维护，这一转已取消，投入额 &f" + bet + " &eKU币已退回。"
+                    : "&c机器维护，这一转已取消，但投入额退回失败，请联系管理员。");
         });
     }
 }

@@ -194,7 +194,7 @@ public final class BlackjackTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -306,7 +306,7 @@ public final class BlackjackTask implements Runnable, GameTask {
         if (phase != PHASE_TURN && phase != PHASE_WAIT) {
             return;
         }
-        startDealer("&6&l二十一点 &e&l▶ 庄家补牌");
+        startDealer("&6&l二十一点 &e&l▶ 系统方补牌");
     }
 
     /** 加倍：注额翻倍，只发一张牌然后停牌。 */
@@ -318,12 +318,7 @@ public final class BlackjackTask implements Runnable, GameTask {
         if (p == null) {
             return;
         }
-        if (!plugin.eco().has(p, bet)) {
-            plugin.msg().send(p, "&cKU币不够加倍。");
-            return;
-        }
-        if (!plugin.eco().take(p, bet)) {
-            plugin.msg().send(p, "&c扣款失败，这次没加倍。");
+        if (!plugin.takeGameFunds(p, bet, "加倍")) {
             return;
         }
         charge += bet;
@@ -349,7 +344,7 @@ public final class BlackjackTask implements Runnable, GameTask {
             return;
         }
         if (doubled) {
-            startDealer("&6&l二十一点 &e&l▶ 庄家补牌");
+            startDealer("&6&l二十一点 &e&l▶ 系统方补牌");
             return;
         }
         phase = PHASE_TURN;
@@ -441,7 +436,7 @@ public final class BlackjackTask implements Runnable, GameTask {
 
         Player p = online();
         Sched.player(plugin, p, () -> {
-            String line = Msg.c("&7你 &f" + pTotal + " &7对庄家 &f" + dTotal);
+            String line = Msg.c("&7你 &f" + pTotal + " &7对系统方 &f" + dTotal);
             if (pay > 0) {
                 plugin.msg().send(p, Msg.fill(plugin.cfg().msgWin, "line", line,
                         "pay", String.valueOf(pay)));
@@ -449,9 +444,9 @@ public final class BlackjackTask implements Runnable, GameTask {
                         Msg.c("&f+" + pay + " &fKU币"));
             } else {
                 plugin.msg().send(p, Msg.c(line + " &7· " + BlackjackTable.resultTag(result)
-                        + BlackjackTable.resultName(result) + "&7，没有回奖。"));
+                        + BlackjackTable.resultName(result) + "&7，没有返还。"));
                 showResult(p, "&8&l" + BlackjackTable.resultName(result),
-                        Msg.c("&7你 &f" + pTotal + " &7对庄家 &f" + dTotal));
+                        Msg.c("&7你 &f" + pTotal + " &7对系统方 &f" + dTotal));
             }
             // 行动界面还开着就关掉，让玩家看桌上的牌
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof BlackjackGui.Holder h
@@ -538,8 +533,8 @@ public final class BlackjackTask implements Runnable, GameTask {
         Player p = online();
         Sched.player(plugin, p, () -> {
             plugin.msg().send(p, refunded
-                    ? "&e机器维护，这一局已取消，注额 &f" + charge + " &eKU币已退回。"
-                    : "&c机器维护，这一局已取消，但注额退回失败，请联系管理员。");
+                    ? "&e机器维护，这一局已取消，投入额 &f" + charge + " &eKU币已退回。"
+                    : "&c机器维护，这一局已取消，但投入额退回失败，请联系管理员。");
         });
     }
 }

@@ -106,7 +106,7 @@ public final class MachineManager {
             m.wheelStop = s.getInt("wheel-stop", 0);
             machines.put(name.toLowerCase(Locale.ROOT), m);
         }
-        plugin.getLogger().info("已载入 " + machines.size() + " 台赌场机器");
+        plugin.getLogger().info("已载入 " + machines.size() + " 台游艺中心机器");
     }
 
     public void save() {
@@ -286,6 +286,9 @@ public final class MachineManager {
 
     /** 分帧生成的任务句柄（重载时先取消上一轮，避免重复生成实体）。 */
     private Sched.Handle spawnJob;
+    /** 重载或停用后，使排队中的旧区域/全局常加载回调失效。 */
+    private final java.util.concurrent.atomic.AtomicLong keepLoadedGeneration =
+            new java.util.concurrent.atomic.AtomicLong();
 
     /**
      * 生成全部展示实体。
@@ -509,12 +512,14 @@ public final class MachineManager {
 
     /** 全部机器按当前配置重新钉一遍区块（配置改了之后调用）。 */
     public void restartKeepLoaded() {
+        long generation = keepLoadedGeneration.incrementAndGet();
+        boolean keepLoaded = plugin.cfg().renderKeepLoaded;
         for (Machine m : machines.values()) {
             Location location = m.at();
             if (location == null) {
                 continue;
             }
-            Runnable job = () -> restartKeepLoadedAt(m);
+            Runnable job = () -> restartKeepLoadedAt(m, generation, keepLoaded);
             if (Sched.folia()) {
                 Sched.runAt(plugin, location, job);
             } else {
@@ -523,7 +528,16 @@ public final class MachineManager {
         }
     }
 
-    private void restartKeepLoadedAt(Machine m) {
+    private boolean isCurrentKeepLoaded(Machine m, long generation) {
+        return plugin.isEnabled()
+                && keepLoadedGeneration.get() == generation
+                && get(m.name) == m;
+    }
+
+    private void restartKeepLoadedAt(Machine m, long generation, boolean keepLoaded) {
+        if (!isCurrentKeepLoaded(m, generation)) {
+            return;
+        }
         World world = Bukkit.getWorld(m.worldName);
         if (world == null || !ownsAllMachineChunks(m, world)) {
             if (world != null) {
@@ -531,20 +545,36 @@ public final class MachineManager {
             }
             return;
         }
-        // Add the plugin ticket before removing legacy force-load flags, so chunks do not unload between them.
+        // Plugin tickets belong to the region. Establish retention before scheduling legacy cleanup.
         for (int[] c : occupiedChunks(m)) {
-            if (plugin.cfg().renderKeepLoaded) {
+            if (keepLoaded) {
                 world.addPluginChunkTicket(c[0], c[1], plugin);
+            } else {
+                world.removePluginChunkTicket(c[0], c[1], plugin);
             }
+        }
+        Runnable cleanup = () -> clearLegacyForceLoads(m, generation);
+        if (Sched.folia()) {
+            Sched.run(plugin, cleanup);
+        } else {
+            cleanup.run();
+        }
+    }
+
+    /** Persistent force-load flags are global state on Folia, unlike plugin chunk tickets. */
+    private void clearLegacyForceLoads(Machine m, long generation) {
+        if (!isCurrentKeepLoaded(m, generation)) {
+            return;
+        }
+        World world = Bukkit.getWorld(m.worldName);
+        if (world == null) {
+            return;
+        }
+        for (int[] c : occupiedChunks(m)) {
             if (world.isChunkForceLoaded(c[0], c[1])) {
                 world.setChunkForceLoaded(c[0], c[1], false);
                 plugin.getLogger().info("清掉区块 " + c[0] + "," + c[1]
                         + " 的持久强制加载标记（旧版本留下的，改用插件级票据）");
-            }
-        }
-        if (!plugin.cfg().renderKeepLoaded) {
-            for (int[] c : occupiedChunks(m)) {
-                world.removePluginChunkTicket(c[0], c[1], plugin);
             }
         }
     }
@@ -1694,13 +1724,13 @@ public final class MachineManager {
 
     static String kindName(Machine.Kind kind) {
         return switch (kind) {
-            case WHEEL -> "财富轮盘";
+            case WHEEL -> "幸运转盘";
             case DERBY -> "鸭子赛跑";
             case PLINKO -> "弹珠台";
-            case ROULETTE -> "轮盘赌桌";
+            case ROULETTE -> "色彩转盘";
             case BLACKJACK -> "二十一点";
             case POKER -> "扑克桌";
-            default -> "老虎机";
+            default -> "转轴机";
         };
     }
 
@@ -1752,6 +1782,7 @@ public final class MachineManager {
     }
 
     public void despawnAll() {
+        keepLoadedGeneration.incrementAndGet();
         for (Machine m : machines.values()) {
             despawn(m);
         }

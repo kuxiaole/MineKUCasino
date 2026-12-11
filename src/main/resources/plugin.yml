@@ -1,24 +1,24 @@
 name: MineKUCasino
-version: 1.5.3
+version: 1.5.13
 main: com.minevegascasino.plugin.MineKUCasinoPlugin
 api-version: '26.2'
 prefix: MineKU Casino
 # Folia 声明允许加载；完整线程安全仍需在目标服务器做运行验证。
 folia-supported: true
 author: 星冕服务器
-description: MineKU Casino —— Folia 服务器赌场插件，七种可摆放机台与 Vault KU币下注
-softdepend: [Vault, XConomy, PlayerTitle]
+description: MineKU Casino —— Folia 服务器游艺中心插件，七种可摆放机台与 Vault KU币投入
+softdepend: [Vault, XConomy, PlayerTitle, KUAccount]
 
 commands:
   slot:
-    description: 打开或管理赌场机台
+    description: 打开或管理游艺中心机台
     usage: /slot help
     aliases: [slots, mkcasino, mvcs]
 
 permissions:
   minevegascasino.use:
-    description: 使用赌场机台
+    description: 使用游艺中心机台
     default: true
   minevegascasino.admin:
-    description: 摆放机台、改赔率、发积分等管理权限
+    description: 摆放机台、改返还倍率、发积分等管理权限
     default: op

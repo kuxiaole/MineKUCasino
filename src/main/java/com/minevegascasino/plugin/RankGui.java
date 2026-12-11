@@ -73,7 +73,7 @@ public final class RankGui {
         }
         lore.add("");
         lore.add("&e▶ 点开看完整榜");
-        return WheelGui.item(Material.GOLD_BLOCK, "&6&l豪客榜", lore);
+        return WheelGui.item(Material.GOLD_BLOCK, "&6&l参与榜", lore);
     }
 
     // ------------------------------------------------------------------ 详情页
@@ -81,7 +81,7 @@ public final class RankGui {
     public static void open(MineKUCasinoPlugin plugin, Player player, Machine machine) {
         SlotConfig cfg = plugin.cfg();
         Holder holder = new Holder(machine);
-        Inventory inv = Bukkit.createInventory(holder, 54, Msg.c("&8豪客榜 · " + machine.name));
+        Inventory inv = Bukkit.createInventory(holder, 54, Msg.c("&8参与榜 · " + machine.name));
         holder.bind(inv);
 
         WheelGui.fillDark(inv);
@@ -89,11 +89,11 @@ public final class RankGui {
         long total = Math.round(machine.moneyIn);
         List<Ranking.Row> rows = rows(plugin, machine);
 
-        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l" + machine.name + " · 豪客榜", List.of(
+        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l" + machine.name + " · 参与榜", List.of(
                 "&7累计投入：&e" + MachineManager.fmt(total) + " &7KU币",
                 "&7累计派出：&f" + MachineManager.fmt(Math.round(machine.moneyOut)) + " &7KU币",
                 "&7开过：&f" + machine.spins + " &7局",
-                "&8榜按这台机器真正结算掉的下注累计，退款局不算")));
+                "&8榜按这台机器真正结算掉的投入累计，退款局不算")));
 
         for (int i = 0; i < rows.size() && i < cfg.rankSize; i++) {
             Ranking.Row r = rows.get(i);

@@ -69,19 +69,31 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 try {
                     amount = Integer.parseInt(args[1]);
                 } catch (NumberFormatException e) {
-                    plugin.msg().send(sender, "&c注额必须是整数。");
+                    plugin.msg().send(sender, "&c投入额必须是整数。");
                     return true;
                 }
                 if (!plugin.cfg().tiers.contains(amount)) {
-                    plugin.msg().send(sender, "&c注额只能是 " + plugin.cfg().tiers + " 其中之一。");
+                    plugin.msg().send(sender, "&c投入额只能是 " + plugin.cfg().tiers + " 其中之一。");
                     return true;
                 }
                 plugin.setBet(player, amount);
-                plugin.msg().send(sender, "&a注额已设为 &e" + amount + " &aKU币。");
+                plugin.msg().send(sender, "&a投入额已设为 &e" + amount + " &aKU币。");
+                return true;
+            }
+            case "limit", "额度", "限额" -> {
+                dailyLimit(sender);
+                return true;
+            }
+            case "odds", "rules", "概率", "公示" -> {
+                odds(sender, args, 1);
                 return true;
             }
             case "admin" -> {
                 return admin(sender, args);
+            }
+            case "titles", "title", "称号" -> {
+                titles(sender);
+                return true;
             }
             case "rate", "rtp", "回报率" -> {
                 rate(sender);
@@ -102,6 +114,59 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
     }
 
     // ------------------------------------------------------------------ 积分
+
+    private void titles(CommandSender sender) {
+        PlayerTitleBridge bridge = plugin.titles();
+        if (bridge == null) {
+            plugin.msg().send(sender, "&c称号联动尚未启动。");
+            return;
+        }
+        UUID id = sender instanceof Player player ? player.getUniqueId() : null;
+        PlayerTitleBridge.Status status = bridge.status(id);
+        plugin.msg().send(sender, "&6称号联动：" + (!status.available() ? "&c未检测到 PlayerTitle，请检查启动日志并重启服务器"
+                : !status.enabled() ? "&e配置已关闭（titles.enabled）"
+                : status.ready() ? "&a已就绪" : "&e初始化中 / 等待重试"));
+        plugin.msg().raw(sender, " &7历史统计：" + (status.ledgerReady() ? "&a已恢复" : "&e尚未恢复")
+                + " &7· 游艺之星 ID：&f" + status.godId() + " &7· 历练者 ID：&f" + status.gamblerId());
+        if (id != null) {
+            if (status.ledgerReady()) {
+                plugin.msg().raw(sender, " &7你的全玩法累计净收益：" + money(status.net()) + " &7KU币");
+                plugin.msg().raw(sender, " &7游艺之星：" + (status.godAwarded() ? "&a当前持有" : "&e当前未持有")
+                        + " &7（净赚至少 " + MachineManager.fmt(plugin.cfg().titleGodThreshold) + " KU币）");
+                plugin.msg().raw(sender, " &7历练者：" + (status.gamblerAwarded() ? "&a当前持有" : "&e当前未持有")
+                        + " &7（净亏至少 " + MachineManager.fmt(plugin.cfg().titleGamblerLossThreshold) + " KU币）");
+            } else {
+                plugin.msg().raw(sender, " &e历史统计尚未恢复，当前无法准确判断称号进度。");
+            }
+        }
+        if (!status.error().isBlank()) {
+            if (sender.hasPermission("minevegascasino.admin")) {
+                plugin.msg().raw(sender, " &c最近错误：" + status.error());
+            } else {
+                plugin.msg().raw(sender, " &c称号联动发生错误，请联系管理员检查日志。");
+            }
+        }
+        plugin.msg().raw(sender, " &7每局结算自动更新：达标授予，不达标收回；使用 &e/plt open &7佩戴。");
+        if (sender.hasPermission("minevegascasino.admin")) {
+            plugin.msg().raw(sender, " &7立即重试：&e/slot admin titles retry &7（不会清空玩家数据）");
+        }
+    }
+
+    private void dailyLimit(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            plugin.msg().send(sender, "&c每日投入额度请玩家在游戏内查询：&e/slot limit");
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        long limit = plugin.cfg().dailySpendLimit;
+        long used = plugin.dailyLimit().spent(player.getUniqueId(), today);
+        long remaining = Math.max(0L, limit - Math.min(limit, used));
+        plugin.msg().raw(sender, "&6&l今日投入额度 &8· &f" + today);
+        plugin.msg().raw(sender, " &7已投入：&e" + MachineManager.fmt(used) + " / "
+                + MachineManager.fmt(limit) + " KU币");
+        plugin.msg().raw(sender, " &7剩余额度：&a" + MachineManager.fmt(remaining) + " KU币");
+        plugin.msg().raw(sender, " &8按服务器日期每日 00:00 重置；按各玩法累计投入计算，奖励返还不恢复额度。");
+    }
 
     /**
      * 积分命令。
@@ -228,6 +293,18 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
             reload(sender);
             return true;
         }
+        if (args.length >= 2 && List.of("titles", "title", "称号").contains(args[1].toLowerCase(Locale.ROOT))) {
+            if (args.length == 3 && args[2].equalsIgnoreCase("retry")) {
+                boolean requested = plugin.titles() != null && plugin.titles().retry();
+                plugin.msg().send(sender, requested ? "&a已提交称号重试，请稍后用 /slot titles 查看结果。"
+                        : "&e称号联动未启用或任务正在处理，请用 /slot titles 查看状态。");
+            } else if (args.length == 2) {
+                titles(sender);
+            } else {
+                plugin.msg().send(sender, "&e用法：&7/slot admin titles [retry]");
+            }
+            return true;
+        }
         if (!plugin.cfg().ready()) {
             plugin.msg().send(sender, "&c配置当前不可用（先看控制台日志），修好 config.yml 再 /slot admin reload。");
             return true;
@@ -244,25 +321,25 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 if (args.length < 3) {
-                    plugin.msg().send(sender, "&e用法：&7/slot admin create <名称> [slot|wheel|derby|plinko|roulette|blackjack]");
+                    plugin.msg().send(sender, "&e用法：&7/slot admin create <名称> [slot|wheel|derby|plinko|roulette|blackjack|poker]");
                     return true;
                 }
                 Machine.Kind kind = Machine.Kind.SLOT;
                 if (args.length >= 4) {
                     String raw = args[3].toLowerCase(Locale.ROOT);
-                    if (raw.equals("wheel") || raw.equals("轮盘") || raw.equals("fortune")) {
+                    if (raw.equals("wheel") || raw.equals("轮盘") || raw.equals("幸运转盘") || raw.equals("fortune")) {
                         kind = Machine.Kind.WHEEL;
                     } else if (raw.equals("derby") || raw.equals("鸭子") || raw.equals("duck")) {
                         kind = Machine.Kind.DERBY;
                     } else if (raw.equals("plinko") || raw.equals("弹珠") || raw.equals("弹珠机")) {
                         kind = Machine.Kind.PLINKO;
-                    } else if (raw.equals("roulette") || raw.equals("轮盘桌") || raw.equals("赌桌")) {
+                    } else if (raw.equals("roulette") || raw.equals("色彩转盘") || raw.equals("轮盘桌") || raw.equals("赌桌")) {
                         kind = Machine.Kind.ROULETTE;
                     } else if (raw.equals("blackjack") || raw.equals("21点") || raw.equals("21") || raw.equals("二十一点")) {
                         kind = Machine.Kind.BLACKJACK;
-                    } else if (raw.equals("poker") || raw.equals("pokerholdem") || raw.equals("扑克") || raw.equals("德州")) {
+                    } else if (raw.equals("poker") || raw.equals("pokerholdem") || raw.equals("扑克对战") || raw.equals("扑克") || raw.equals("德州")) {
                         kind = Machine.Kind.POKER;
-                    } else if (!raw.equals("slot") && !raw.equals("老虎机")) {
+                    } else if (!raw.equals("slot") && !raw.equals("转轴机") && !raw.equals("老虎机")) {
                         plugin.msg().send(sender, "&c类型只能是 &eslot&c、&ewheel&c、&ederby&c、&eplinko&c、&eroulette&c、&eblackjack&c、&epoker&c。");
                         return true;
                     }
@@ -275,13 +352,13 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 if (plugin.machines().remove(args[2])) {
-                    plugin.msg().send(sender, "&a已删除摇奖机 &e" + args[2] + " &a（展示实体已清掉）。");
+                    plugin.msg().send(sender, "&a已删除转轴机 &e" + args[2] + " &a（展示实体已清掉）。");
                 } else {
                     plugin.msg().send(sender, "&c没有叫 &e" + args[2] + " &c的机器。");
                 }
             }
             case "list" -> list(sender);
-            case "odds" -> odds(sender);
+            case "odds" -> odds(sender, args, 2);
             case "ledger", "流水", "账本" -> ledger(sender, args);
             case "rank", "ranking", "榜", "排行" -> rankPurge(sender, args);
             case "entities", "ent", "实体" -> entities(sender, args);
@@ -417,7 +494,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
     private void showEntities(CommandSender sender, boolean fix,
                               List<MachineManager.Health> rows) {
         if (rows.isEmpty()) {
-            plugin.msg().send(sender, "&7还没有任何摇奖机。");
+            plugin.msg().send(sender, "&7还没有任何转轴机。");
             return;
         }
         int want = 0;
@@ -632,7 +709,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
         }
         if (args.length < 4 || args[2].equalsIgnoreCase("list") || args[2].equals("列表")) {
             List<Debug.Entry> all = plugin.debug().all();
-            plugin.msg().raw(sender, "&8&m──────&r &6&l赌场调试 &8&m──────");
+            plugin.msg().raw(sender, "&8&m──────&r &6&l游艺中心调试 &8&m──────");
             if (all.isEmpty()) {
                 plugin.msg().raw(sender, " &7当前没有挂着的调试。");
             } else {
@@ -642,7 +719,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 }
             }
             plugin.msg().raw(sender, " &e/slot admin debug <玩家> <机器> [max|编号]");
-            plugin.msg().raw(sender, " &8  max 最高档 · hit 跟着押注走 · 数字指定档位");
+            plugin.msg().raw(sender, " &8  max 最高档 · hit 跟着参与走 · 数字指定档位");
             plugin.msg().raw(sender, " &7/slot admin debug off <玩家> &8· 取消某人");
             plugin.msg().raw(sender, " &7/slot admin debug clear &8· 全部清空");
             plugin.msg().raw(sender, " &8只生效一把，取用即删；插件重载会全部清空。");
@@ -687,7 +764,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
 
     private void list(CommandSender sender) {
         if (plugin.machines().all().isEmpty()) {
-            plugin.msg().send(sender, "&7还没有任何摇奖机。&e/slot admin create <名称> &7建一台。");
+            plugin.msg().send(sender, "&7还没有任何转轴机。&e/slot admin create <名称> &7建一台。");
             return;
         }
         plugin.msg().raw(sender, "&8&m────────────&r &6&lMineKU Casino &8&m────────────");
@@ -698,21 +775,39 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                     + " &8| 投入 " + fmt(m.moneyIn) + " 派出 " + fmt(m.moneyOut)
                     + " &8| 实测 " + String.format("%.1f%%", m.actualRtp() * 100));
         }
-        plugin.msg().raw(sender, " &8老虎机理论回收率 "
-                + String.format("%.2f%%", SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100)
-                + " · 中奖率 " + String.format("%.2f%%", SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100));
+        plugin.msg().raw(sender, " &8转轴机理论回收率 "
+                + String.format("%.2f%%", SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance, plugin.cfg().slotPrizeChance) * 100)
+                + " · 奖励命中率 " + String.format("%.2f%%", SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance, plugin.cfg().slotPrizeChance) * 100));
     }
 
-    private void odds(CommandSender sender) {
-        plugin.msg().raw(sender, "&8&m────────────&r &6&l摇奖机赔率表 &8&m────────────");
-        plugin.msg().raw(sender, String.format(" &7理论回收率 &e%.2f%% &8| &7中奖率 &e%.2f%% &8| &7三连 &e%.2f%%",
-                SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100,
-                SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100,
-                SlotMachineGame.tripleRate(plugin.cfg().slotJackpotChance) * 100));
-        plugin.msg().raw(sender, " &8赔付线                              派彩");
-        for (SlotMachineGame.Row row : SlotMachineGame.PAYTABLE) {
-            plugin.msg().raw(sender, " &f" + row.pattern() + " &8| &e×" + row.multiplier());
+    private void odds(CommandSender sender, String[] args, int kindIndex) {
+        Machine.Kind kind;
+        try {
+            kind = args.length > kindIndex
+                    ? Machine.Kind.valueOf(args[kindIndex].toUpperCase(Locale.ROOT)) : Machine.Kind.SLOT;
+        } catch (IllegalArgumentException e) {
+            plugin.msg().send(sender, "&e用法：&7/slot odds [slot|wheel|derby|plinko|roulette|blackjack|poker]");
+            return;
         }
+        if (sender instanceof Player player) {
+            Sched.player(plugin, player, () -> OddsGui.open(plugin, player, kind, null, false));
+            return;
+        }
+        OddsDisclosure.Page page = OddsDisclosure.page(kind, plugin.cfg(), plugin.cfg().defaultBet);
+        plugin.msg().raw(sender, "&6" + page.title() + " · 规则与概率");
+        for (String line : page.rules()) plugin.msg().raw(sender, " &7" + line);
+        for (OddsDisclosure.Outcome outcome : page.outcomes()) {
+            plugin.msg().raw(sender, " &f" + outcome.label() + " &7概率 &e"
+                    + OddsDisclosure.percent(outcome.probability()) + " &7返还 ×"
+                    + OddsDisclosure.number(outcome.multiplier()) + " = " + outcome.payout() + " KU币");
+        }
+        for (OddsDisclosure.Card card : page.cards()) {
+            plugin.msg().raw(sender, " &e" + card.title());
+            for (String line : card.lines()) plugin.msg().raw(sender, " &7" + line);
+        }
+        plugin.msg().raw(sender, " &7返还包含可退回的投入；净盈亏 = 返还 − 实际已扣总投入。");
+        plugin.msg().raw(sender, " &7理论概率不保证短期收益；不计积分/称号价值；管理员强制结果除外。");
+        plugin.msg().raw(sender, " &7显示概率保留 4 位小数；配置更新后重新查询。");
     }
 
     private void reload(CommandSender sender) {
@@ -721,9 +816,9 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
             plugin.msg().send(sender, "&c配置有问题，插件当前不可用，看控制台日志。");
             return;
         }
-        plugin.msg().send(sender, String.format("&a已重载：老虎机按默认赔率运行，回收率 &e%.2f%%&a，中奖率 &e%.2f%%&a。",
-                SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance) * 100,
-                SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance) * 100));
+        plugin.msg().send(sender, String.format("&a已重载：转轴机按当前配置运行，理论返还率 &e%.2f%%&a，奖励命中率 &e%.2f%%&a。",
+                SlotMachineGame.returnRate(plugin.cfg().slotJackpotChance, plugin.cfg().slotPrizeChance) * 100,
+                SlotMachineGame.hitRate(plugin.cfg().slotJackpotChance, plugin.cfg().slotPrizeChance) * 100));
     }
 
     /**
@@ -913,7 +1008,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 plugin.msg().send(sender, "&c控制台没有自己的账，用 &f/slot stats <玩家> &c查。");
                 return;
             }
-            flow(sender, dir, "我的赌场账", player.getUniqueId(), player.getName(), null, null);
+            flow(sender, dir, "我的游艺中心账", player.getUniqueId(), player.getName(), null, null);
             return;
         }
         if (!sub.isEmpty()) {
@@ -922,7 +1017,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 return;
             }
             Player online = Bukkit.getPlayerExact(args[1]);
-            flow(sender, dir, args[1] + " 的赌场账",
+            flow(sender, dir, args[1] + " 的游艺中心账",
                     online == null ? null : online.getUniqueId(),
                     online == null ? args[1] : online.getName(), null, null);
             return;
@@ -960,21 +1055,21 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                             Map<Machine.Kind, Stats.Totals> byKind, Stats.Totals day) {
         plugin.msg().raw(sender, "&8&m───────&r &6&lMineKU Casino · 总账 &8&m───────");
         if (sum.empty()) {
-            plugin.msg().raw(sender, " &7还没有人下过注。");
+            plugin.msg().raw(sender, " &7还没有人参与过。");
             return;
         }
         plugin.msg().raw(sender, " &8───── 全历史 ─────");
         plugin.msg().raw(sender, " &7总投入 &f" + MachineManager.fmt(sum.bet)
                 + " &8· &7总派出 &f" + MachineManager.fmt(sum.pay));
-        plugin.msg().raw(sender, " &7庄家净收 " + money(sum.bet - sum.pay)
-                + " &8· &7返奖率 &e" + pct(sum.rtp())
+        plugin.msg().raw(sender, " &7系统方净收 " + money(sum.bet - sum.pay)
+                + " &8· &7返还率 &e" + pct(sum.rtp())
                 + " &8· &7" + MachineManager.fmt(sum.rounds) + " 局");
         if (sum.missingRounds > 0) {
             plugin.msg().raw(sender, " &8其中 &7" + MachineManager.fmt(sum.missingRounds)
-                    + " 局 &8为早期记录，只记投注没记派发（带 &7*&8 的机器派出偏低）");
+                    + " 局 &8为早期记录，只记投入没记派发（带 &7*&8 的机器派出偏低）");
         }
         if (day.empty()) {
-            plugin.msg().raw(sender, " &8今日 &7还没有下注记录");
+            plugin.msg().raw(sender, " &8今日 &7还没有投入记录");
         } else {
             plugin.msg().raw(sender, " &8今日 &7投 &f" + MachineManager.fmt(day.bet)
                     + " &8· &7出 &f" + MachineManager.fmt(day.pay)
@@ -1020,7 +1115,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                            LocalDate first, boolean singleDay) {
         plugin.msg().raw(sender, "&8&m───────&r &6&l" + title + " &8&m───────");
         if (t.empty()) {
-            plugin.msg().raw(sender, " &7没有下注记录。");
+            plugin.msg().raw(sender, " &7没有投入记录。");
             if (first != null) {
                 plugin.msg().raw(sender, " &8流水从 &7" + day(first) + " &8开始记");
             } else {
@@ -1030,7 +1125,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
         }
         long net = t.net();
         plugin.msg().raw(sender, " &7投入 &f" + MachineManager.fmt(t.bet)
-                + " &8· &7赢回 &f" + MachineManager.fmt(t.pay)
+                + " &8· &7返还 &f" + MachineManager.fmt(t.pay)
                 + " &8· &7" + MachineManager.fmt(t.rounds) + " 局");
         plugin.msg().raw(sender, " &7净 " + money(net) + " &8("
                 + (net > 0 ? "&a赚了" : net < 0 ? "&c亏了" : "&7不赚不亏") + "&8)");
@@ -1038,7 +1133,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 + " &8· &8最惨 &c-" + MachineManager.fmt(t.worstLoss));
         if (t.missingRounds > 0) {
             plugin.msg().raw(sender, " &8其中 &7" + MachineManager.fmt(t.missingRounds)
-                    + " 局 &8为早期记录，当时只记投注没记派发（派出偏低）");
+                    + " 局 &8为早期记录，当时只记投入没记派发（派出偏低）");
         }
         if (first != null && !singleDay) {
             plugin.msg().raw(sender, " &8统计自 &7" + day(first) + " &8起");
@@ -1075,10 +1170,15 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
         }
 
         plugin.msg().raw(sender, "&8&m──────────&r &6&lMineKU Casino &8&m──────────");
-        plugin.msg().raw(sender, " &e开始玩：&7右键机台 → 选择 KU币注额 → 点开始；点赔付表可先看赔率。");
-        plugin.msg().raw(sender, " &e调注额：&7/slot bet <KU币>（只接受服务器配置的档位）");
+        plugin.msg().raw(sender, " &e开始玩：&7右键机台 → 先看「规则与概率」→ 选择 KU币投入额 → 点开始。");
+        plugin.msg().raw(sender, " &e参与条件：&7KUAccount 账号等级达到 3 级；&f/account &7查看等级。");
+        plugin.msg().raw(sender, " &e调投入额：&7/slot bet <KU币>（只接受服务器配置的档位）");
+        plugin.msg().raw(sender, " &e每日额度：&7/slot limit &8（每日最多投入 "
+                + MachineManager.fmt(plugin.cfg().dailySpendLimit) + " KU币）");
+        plugin.msg().raw(sender, " &e概率公示：&7/slot odds [玩法] &8（所有玩家可查，按当前配置计算）");
         plugin.msg().raw(sender, " &e账目：&7/slot stats me &8看自己的账，&7/slot stats today &8看今日总账");
         plugin.msg().raw(sender, " &e回报率：&7/slot rate　&e积分商店：&7/slot points");
+        plugin.msg().raw(sender, " &e称号进度：&7/slot titles &8（全玩法累计净盈亏，达标授予，不达标收回）");
         plugin.msg().raw(sender, " &e玩法教程：&7/slot help games　&e更多指令：&7/slot help admin");
         plugin.msg().raw(sender, " &8KU币余额由服务器 Vault 经济提供方（如 XConomy）管理。");
         plugin.msg().raw(sender, " &8CraftEngine 机台道具不会自动进背包：&7/ce item get minevegascasino:slot_machine 1");
@@ -1089,14 +1189,14 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
 
     private void gameHelp(CommandSender sender) {
         plugin.msg().raw(sender, "&8&m────────&r &6&l七种机台玩法 &8&m────────");
-        plugin.msg().raw(sender, " &e老虎机 &7(slot)：选注额后摇一次，按赔付线结算。");
-        plugin.msg().raw(sender, " &e财富轮盘 &7(wheel)：选择注额后转盘，按停下的扇区派彩。");
-        plugin.msg().raw(sender, " &e鸭子赛跑 &7(derby)：押一条赛道，冠军派彩、亚军按规则返还。");
-        plugin.msg().raw(sender, " &e弹珠台 &7(plinko)：下注后放球，按落袋倍率结算。");
-        plugin.msg().raw(sender, " &e轮盘赌桌 &7(roulette)：押红/黑/绿，球停下后按赔率结算。");
+        plugin.msg().raw(sender, " &e转轴机 &7(slot)：选投入额后摇一次，按返还线结算。");
+        plugin.msg().raw(sender, " &e幸运转盘 &7(wheel)：选择投入额后转盘，按停下的扇区返还。");
+        plugin.msg().raw(sender, " &e鸭子赛跑 &7(derby)：选一条赛道，冠军返还、亚军按规则返还。");
+        plugin.msg().raw(sender, " &e弹珠台 &7(plinko)：投入后放球，按落袋倍率结算。");
+        plugin.msg().raw(sender, " &e色彩转盘 &7(roulette)：选红/黑/绿，球停下后按返还倍率结算。");
         plugin.msg().raw(sender, " &e二十一点 &7(blackjack)：按界面选择要牌、停牌或加倍。");
-        plugin.msg().raw(sender, " &e德州扑克 &7(poker)：入座等桌，按回合选择跟注或弃牌。");
-        plugin.msg().raw(sender, " &8右键机台可查看当前注额与操作说明；按赔付表可查看对应赔率。");
+        plugin.msg().raw(sender, " &e扑克对战 &7(poker)：入座等桌，按回合选择跟进或弃牌。");
+        plugin.msg().raw(sender, " &8点击机台左上角「规则与概率」，或 /slot odds <上方英文玩法> 查看公示。");
     }
 
     private void adminHelp(CommandSender sender) {
@@ -1108,6 +1208,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
         plugin.msg().raw(sender, " &e机台：&7/slot admin create <名称> [slot|wheel|derby|plinko|roulette|blackjack|poker]");
         plugin.msg().raw(sender, " &7/slot admin remove <名称>　/slot admin list　/slot admin odds");
         plugin.msg().raw(sender, " &7/slot admin entities [fix]　/slot admin doctor　/slot admin reload");
+        plugin.msg().raw(sender, " &e称号排查：&7/slot admin titles [retry]");
         plugin.msg().raw(sender, " &e记录：&7/slot admin rank <名称|list>　/slot admin ledger purge <名称...>");
         plugin.msg().raw(sender, " &e调试：&7/slot admin debug <玩家> <机台> [max|hit|编号]");
         plugin.msg().raw(sender, " &7/slot admin debug off <玩家>　/slot admin debug clear　/slot admin debug list");
@@ -1130,7 +1231,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
         boolean admin = sender.hasPermission("minevegascasino.admin");
 
         if (args.length == 1) {
-            offer(out, List.of("help", "bet", "rate", "stats", "points"), prefix);
+            offer(out, List.of("help", "bet", "limit", "odds", "rate", "stats", "points", "titles"), prefix);
             offer(out, List.of("rtp", "stat", "shop"), prefix);
             if (admin) offer(out, List.of("admin"), prefix);
         } else if (args.length == 2) {
@@ -1141,6 +1242,8 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 List<String> tiers = new ArrayList<>();
                 for (int tier : plugin.cfg().tiers) tiers.add(String.valueOf(tier));
                 offer(out, tiers, prefix);
+            } else if (List.of("odds", "rules", "概率", "公示").contains(root)) {
+                offer(out, List.of("slot", "wheel", "derby", "plinko", "roulette", "blackjack", "poker"), prefix);
             } else if (List.of("stats", "stat", "总账", "盈亏", "profit").contains(root)) {
                 offer(out, List.of("today", "me"), prefix);
                 if (admin) offer(out, plugin.onlinePlayerNames(), prefix);
@@ -1151,7 +1254,7 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 // No arguments are used by the rate command.
             } else if (root.equals("admin") && admin) {
                 offer(out, List.of("create", "remove", "rank", "ledger", "list", "odds", "shop", "reload",
-                        "entities", "doctor", "debug"), prefix);
+                        "entities", "doctor", "debug", "titles"), prefix);
             }
         } else if (args.length == 3) {
             String root = args[0].toLowerCase(Locale.ROOT);
@@ -1161,6 +1264,8 @@ public final class CmdSlot implements CommandExecutor, TabCompleter {
                 offer(out, plugin.onlinePlayerNames(), prefix);
             } else if ((root.equals("admin")) && admin) {
                 switch (sub) {
+                    case "odds" -> offer(out, List.of("slot", "wheel", "derby", "plinko", "roulette", "blackjack", "poker"), prefix);
+                    case "titles", "title", "称号" -> offer(out, List.of("retry"), prefix);
                     case "remove" -> offerMachines(out, prefix);
                     case "rank", "ranking", "榜", "排行" -> {
                         offer(out, plugin.rank().machineNames(), prefix);

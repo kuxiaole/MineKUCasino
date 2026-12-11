@@ -60,18 +60,12 @@ public final class DerbyGui {
         int bet = plugin.betOf(player);
         int lane = plugin.laneOf(player);
 
-        inv.setItem(0, WheelGui.item(Material.BOOK, "&e&l怎么玩", List.of(
-                "&7下面四颗染料就是四条跑道，先押一条",
-                "&7四只鸭子一起跑，先到终点的是冠军",
-                "",
-                "&7押中冠军：&e" + cfg.derbyChampion + "% &7注额",
-                "&7押中亚军：&b" + cfg.derbySecond + "% &7注额",
-                "&8亚军 = 第二只到终点的鸭子")));
+        OddsGui.addEntry(inv);
 
         inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l鸭子赛跑", List.of(
                 "&7你的KU币：&f" + WheelGui.fmt(plugin.eco().balance(player)),
-                "&7当前注额：&e" + bet,
-                "&7押的跑道：" + LANE_NAME[lane],
+                "&7当前投入额：&e" + bet,
+                "&7选择的跑道：" + LANE_NAME[lane],
                 "",
                 "&7本机累计：&f" + machine.spins + " &7场 / 投入 &f" + WheelGui.fmt(machine.moneyIn)
                         + " &7/ 派出 &f" + WheelGui.fmt(machine.moneyOut),
@@ -91,11 +85,11 @@ public final class DerbyGui {
         for (int i = 0; i < 4; i++) {
             boolean on = i == lane;
             List<String> lore = new ArrayList<>();
-            lore.add(on ? "&a✔ 你押的就是这条道" : "&7点一下押这条道");
+            lore.add(on ? "&a✔ 你选择的就是这条道" : "&7点一下选这条道");
             if (on) {
                 lore.add("");
-                lore.add("&7押中冠军可得 &e" + (bet * cfg.derbyChampion / 100) + " &7KU币");
-                lore.add("&7押中亚军退回 &b" + (bet * cfg.derbySecond / 100) + " &7KU币");
+                lore.add("&7选中冠军可得 &e" + (bet * cfg.derbyChampion / 100) + " &7KU币");
+                lore.add("&7选中亚军退回 &b" + (bet * cfg.derbySecond / 100) + " &7KU币");
             }
             inv.setItem(18 + i, WheelGui.item(LANE_ICON[i],
                     (on ? "&a&l▶ " : "&f") + LANE_NAME[i], lore));
@@ -103,8 +97,8 @@ public final class DerbyGui {
 
         // 四条跑道占 18..21，开跑键挪到 24：中间留一格，别和最后一条道挨着误点
         inv.setItem(ACTION_SLOT, WheelGui.item(Material.GOLD_INGOT, "&6&l开始比赛", List.of(
-                "&7押 " + LANE_NAME[lane],
-                "&7注额 &e" + bet + " &7KU币",
+                "&7选择 " + LANE_NAME[lane],
+                "&7投入额 &e" + bet + " &7KU币",
                 "",
                 "&8点一下就开跑，冠军在开跑前已定好")));
 

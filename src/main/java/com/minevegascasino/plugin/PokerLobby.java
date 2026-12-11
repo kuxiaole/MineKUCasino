@@ -203,7 +203,7 @@ public final class PokerLobby {
         lobby.prune();
 
         Holder holder = new Holder(machine);
-        Inventory inv = Bukkit.createInventory(holder, SIZE, Msg.c("&8德州扑克 &8· &f" + machine.name));
+        Inventory inv = Bukkit.createInventory(holder, SIZE, Msg.c("&8扑克对战 &8· &f" + machine.name));
         holder.bind(inv);
 
         ItemStack filler = WheelGui.item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
@@ -219,32 +219,25 @@ public final class PokerLobby {
         int mine = lobby.seatOf(player.getUniqueId());
         SlotConfig cfg = plugin.cfg();
 
-        inv.setItem(0, WheelGui.item(Material.BOOK, "&e&l多人怎么玩", List.of(
-                "&8· &7点座位入座，&f入座不扣钱",
-                "&8· &7凑够两个人，房主点「开局发牌」&8（这时才扣底注）",
-                "&8· &7每人两张暗牌，只有自己看得到",
-                "&8· &7翻三张公共牌，轮到你选「跟注」或「弃牌」",
-                "&8· &7跟注再押一份底注，弃牌就退出这把",
-                "&8· &7最后比牌，牌最大的赢走整池",
-                "",
-                "&7池里只派出 &e80%&7，其余是抽水")));
+        OddsGui.addEntry(inv);
 
         long pot = (long) lobby.ante() * 2 * Math.max(2, lobby.count());
         Points pts = plugin.points();
         long myPoints = pts == null ? 0L : pts.get(player.getUniqueId());
         List<String> info = new ArrayList<>();
-        info.add("&7底注 &e" + WheelGui.fmt(lobby.ante()) + " &7KU币 &8· &7入座免费");
+        info.add("&7基础投入 &e" + WheelGui.fmt(lobby.ante()) + " &7KU币 &8· &7入座免费");
         info.add("&7已入座 &f" + lobby.count() + " &7/ &f" + SEATS
                 + " &8· &7你 &f" + (mine < 0 ? "还没入座" : seatName(mine) + " " + (mine + 1) + " 号位"));
         info.add("");
-        info.add("&7两人各跟一次注，池子 &e" + WheelGui.fmt(pot));
-        info.add("&7赢家可以拿走 &e" + WheelGui.fmt((long) (pot * PokerTable.MULTI_PAYOUT)));
+        info.add("&7当前人数均跟进一次，公共池 &e" + WheelGui.fmt(pot));
+        info.add("&7公共池返还比例 &e" + OddsDisclosure.percent(PokerTable.MULTI_PAYOUT));
+        info.add("&7胜者合计获得 &e" + WheelGui.fmt((long) (pot * PokerTable.MULTI_PAYOUT)));
         info.add("");
         info.add("&7我的积分 &e" + Points.fmt(myPoints) + " &8· &7每局按投入 &f"
                 + cfg.pointsPer + "&7:&f1 &7计 &8（&f/slot points &8兑换）");
         info.add("&8本机累计 " + machine.spins + " 局 &8· &7投入 " + WheelGui.fmt(machine.moneyIn)
                 + " &8· &7派出 " + WheelGui.fmt(machine.moneyOut));
-        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l德州扑克 &8· &7多人桌", info));
+        inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l扑克对战 &8· &7多人桌", info));
 
         RankGui.addEntry(plugin, inv, machine);
         inv.setItem(CLOSE_SLOT, WheelGui.item(Material.BARRIER, "&c关闭", List.of()));
@@ -262,9 +255,9 @@ public final class PokerLobby {
             int tier = tiers.get(i);
             List<String> extra = new ArrayList<>(1);
             if (lobby.count() > 1) {
-                extra.add("&8桌上已经有人，注额锁定");
+                extra.add("&8桌上已经有人，投入额锁定");
             } else if (lobby.host() != null && !lobby.isHost(player.getUniqueId())) {
-                extra.add("&8底注由房主定");
+                extra.add("&8基础投入由房主定");
             }
             inv.setItem(BET_SLOT + i, WheelGui.betButton(tier == lobby.ante(), i, tier, extra));
         }
@@ -280,17 +273,17 @@ public final class PokerLobby {
         } else {
             startLore.add("&7人齐了，点这个开打");
         }
-        startLore.add("&7开局时一次性扣全桌底注 &e" + WheelGui.fmt(lobby.ante()));
+        startLore.add("&7开局时一次性扣全桌基础投入 &e" + WheelGui.fmt(lobby.ante()));
         inv.setItem(START_SLOT, WheelGui.item(
                 canStart ? Material.EMERALD_BLOCK : Material.GRAY_CONCRETE,
                 canStart ? "&a&l开局发牌" : "&8&l开局发牌", startLore));
 
-        inv.setItem(SOLO_SLOT, WheelGui.item(Material.GOLD_INGOT, "&6单人挑战庄家", List.of(
-                "&7不想等人，就自己跟庄家打",
-                "&7规则和赔率在下一页")));
+        inv.setItem(SOLO_SLOT, WheelGui.item(Material.GOLD_INGOT, "&6单人挑战系统方", List.of(
+                "&7不想等人，就自己跟系统方打",
+                "&7规则和返还倍率在下一页")));
 
-        inv.setItem(ODDS_SLOT, WheelGui.item(Material.PAPER, "&7赔率表",
-                PokerGui.payTableLore(lobby.ante())));
+        inv.setItem(ODDS_SLOT, WheelGui.item(Material.PAPER, "&e规则与概率", List.of(
+                "&7查看多人对战和单人挑战的消耗、规则与结算比例")));
 
         player.openInventory(inv);
     }
@@ -335,6 +328,10 @@ public final class PokerLobby {
         PokerLobby lobby = plugin.lobby(machine);
         int slot = event.getRawSlot();
 
+        if (slot == 0 || slot == ODDS_SLOT) {
+            Sched.player(plugin, player, () -> OddsGui.open(plugin, player, machine.kind, machine, false));
+            return;
+        }
         if (slot == CLOSE_SLOT) {
             player.closeInventory();
             return;
@@ -366,9 +363,10 @@ public final class PokerLobby {
                 return;
             } else {
                 if (!player.hasPermission("minevegascasino.use")) {
-                    plugin.msg().send(player, "&c你没有使用赌场机器的权限。");
+                    plugin.msg().send(player, "&c你没有使用游艺中心机器的权限。");
                     return;
                 }
+                if (!plugin.canParticipate(player)) return;
                 int got = lobby.sit(player);
                 if (got < 0) {
                     plugin.msg().send(player, "&e桌子满了。");
@@ -387,11 +385,11 @@ public final class PokerLobby {
                 return;
             }
             if (lobby.host() != null && !lobby.isHost(player.getUniqueId())) {
-                plugin.msg().send(player, "&e底注由房主定。");
+                plugin.msg().send(player, "&e基础投入由房主定。");
                 return;
             }
             if (lobby.count() > 1) {
-                plugin.msg().send(player, "&e已经有人入座，底注锁定了。");
+                plugin.msg().send(player, "&e已经有人入座，基础投入锁定了。");
                 return;
             }
             lobby.ante(tiers.get(index));
@@ -430,13 +428,17 @@ public final class PokerLobby {
         lobby.prune();
         List<Player> players = lobby.onlinePlayers();
         if (players.size() < 2) {
-            plugin.msg().send(player, "&e至少两个人才能开多人局，一个人可以点「单人挑战庄家」。");
+            plugin.msg().send(player, "&e至少两个人才能开多人局，一个人可以点「单人挑战系统方」。");
             return;
         }
         World world = Bukkit.getWorld(machine.worldName);
         for (Player p : players) {
+            if (!plugin.canParticipate(p)) {
+                plugin.msg().send(player, "&e桌上有玩家的账号等级未达 3 级或资料尚未就绪，暂时不能开局。");
+                return;
+            }
             if (!p.hasPermission("minevegascasino.use")) {
-                plugin.msg().send(player, "&e" + p.getName() + " 没有赌场权限，先让他起身。");
+                plugin.msg().send(player, "&e" + p.getName() + " 没有游艺中心权限，先让他起身。");
                 return;
             }
             if (world == null || !p.getWorld().equals(world)
@@ -447,7 +449,7 @@ public final class PokerLobby {
             }
             if (!plugin.eco().has(p, lobby.ante())) {
                 plugin.msg().send(player, "&e" + p.getName() + " 的KU币不够 " + lobby.ante() + "，先让他起身。");
-                plugin.msg().send(p, "&c你的KU币不够这一桌的底注 &f" + lobby.ante() + "&c。");
+                plugin.msg().send(p, "&c你的KU币不够这一桌的基础投入 &f" + lobby.ante() + "&c。");
                 return;
             }
             if (plugin.isSpinning(p)) {
@@ -470,7 +472,7 @@ public final class PokerLobby {
             }
         }
         if (!PokerRound.start(plugin, machine, ante, sitters)) {
-            plugin.msg().send(player, "&c开局失败，底注已全部退回。");
+            plugin.msg().send(player, "&c开局失败，基础投入已全部退回。");
         }
     }
 }

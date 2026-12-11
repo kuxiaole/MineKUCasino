@@ -82,7 +82,7 @@ public final class WheelTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -264,12 +264,12 @@ public final class WheelTask implements Runnable, GameTask {
         }
         boolean refunded = plugin.eco().give(Bukkit.getOfflinePlayer(playerId), bet);
         plugin.getLogger().warning("[轮盘中断] " + playerName + " @ " + machine.name
-                + " 退还注额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
+                + " 退还投入额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
         Player p = online();
         Sched.player(plugin, p, () -> {
             plugin.msg().send(p, refunded
-                    ? "&e机器维护，这一转已取消，注额 &f" + bet + " &eKU币已退回。"
-                    : "&c机器维护，这一转已取消，但注额退回失败，请联系管理员。");
+                    ? "&e机器维护，这一转已取消，投入额 &f" + bet + " &eKU币已退回。"
+                    : "&c机器维护，这一转已取消，但投入额退回失败，请联系管理员。");
         });
     }
 }

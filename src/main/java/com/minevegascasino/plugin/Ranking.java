@@ -204,7 +204,7 @@ public final class Ranking {
                 rows += m.size();
             }
             if (rows > 0) {
-                plugin.getLogger().info("排行榜已载入：" + board.size() + " 台机器 / " + rows + " 条投注记录");
+                plugin.getLogger().info("排行榜已载入：" + board.size() + " 台机器 / " + rows + " 条投入记录");
             }
         } catch (IOException e) {
             plugin.getLogger().warning("读取 ranking.yml 失败（按空榜启动）：" + e.getMessage());

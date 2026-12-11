@@ -106,7 +106,7 @@ public final class DerbyTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -207,7 +207,7 @@ public final class DerbyTask implements Runnable, GameTask {
                 showResult(p, Msg.c("&b&l亚军 &7· 小回一点"), Msg.c("&f+" + pay + " &fKU币"));
             } else {
                 plugin.msg().send(p, cfg.msgLose);
-                showResult(p, Msg.c("&8&l没押中"), Msg.c("&7冠军是 " + LANE_NAMES[winner]));
+                showResult(p, Msg.c("&8&l没选中"), Msg.c("&7冠军是 " + LANE_NAMES[winner]));
             }
         });
     }
@@ -273,12 +273,12 @@ public final class DerbyTask implements Runnable, GameTask {
         }
         boolean refunded = plugin.eco().give(Bukkit.getOfflinePlayer(playerId), bet);
         plugin.getLogger().warning("[赛跑中断] " + playerName + " @ " + machine.name
-                + " 退还注额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
+                + " 退还投入额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
         Player p = online();
         Sched.player(plugin, p, () -> {
             plugin.msg().send(p, refunded
-                    ? "&e机器维护，这场比赛已取消，注额 &f" + bet + " &eKU币已退回。"
-                    : "&c机器维护，这场比赛已取消，但注额退回失败，请联系管理员。");
+                    ? "&e机器维护，这场比赛已取消，投入额 &f" + bet + " &eKU币已退回。"
+                    : "&c机器维护，这场比赛已取消，但投入额退回失败，请联系管理员。");
         });
     }
 }

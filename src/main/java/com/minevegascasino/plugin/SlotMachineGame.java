@@ -32,6 +32,8 @@ public final class SlotMachineGame {
     };
 
     private static final String[] NAMES = {"7", "钻石", "BAR", "铃铛", "柠檬", "樱桃"};
+    private static final Weights WEIGHTS = calculateWeights();
+    private static final double OUTCOMES = FACES * FACES * FACES;
 
     private SlotMachineGame() {
     }
@@ -48,18 +50,27 @@ public final class SlotMachineGame {
         return spin(random, 1.0);
     }
 
-    /**
-     * Spin the reels while optionally reducing the chance of the 777 jackpot.
-     * The reels still use the original eight-stop strips; when a 777 is not
-     * retained, only the first reel is rerolled to a non-7 stop so all other
-     * payout lines keep their original weights.
-     */
     public static Spin spin(Random random, double jackpotChance) {
+        return spin(random, jackpotChance, 1.0);
+    }
+
+    /** Retain each winning line independently; rejected wins become real losing stops. */
+    public static Spin spin(Random random, double jackpotChance, double prizeChance) {
         int[] stops = {random.nextInt(FACES), random.nextInt(FACES), random.nextInt(FACES)};
-        double chance = clampChance(jackpotChance);
-        if (stops[0] == 0 && stops[1] == 0 && stops[2] == 0 && random.nextDouble() >= chance) {
-            stops[0] = 1 + random.nextInt(FACES - 1);
+        Spin spin = at(stops);
+        if (spin.multiplier() == 0) return spin;
+        double chance = clampChance(spin.row().multiplier == 100 ? jackpotChance : prizeChance);
+        if (chance == 1.0 || random.nextDouble() < chance) return spin;
+
+        // Only choose first-reel stops that lose, so rejected wins cannot create another prize.
+        int[] losingStops = new int[FACES];
+        int count = 0;
+        for (int stop = 0; stop < FACES; stop++) {
+            if (evaluate(symbolAt(0, stop), symbolAt(1, stops[1]), symbolAt(2, stops[2])).multiplier == 0) {
+                losingStops[count++] = stop;
+            }
         }
+        stops[0] = losingStops[random.nextInt(count)];
         return at(stops);
     }
 
@@ -106,16 +117,12 @@ public final class SlotMachineGame {
     }
 
     public static double returnRate(double jackpotChance) {
-        double chance = clampChance(jackpotChance);
-        double payout = 0.0;
-        for (int a = 0; a < FACES; a++) {
-            for (int b = 0; b < FACES; b++) {
-                for (int c = 0; c < FACES; c++) {
-                    payout += adjustedMultiplier(symbolAt(0, a), symbolAt(1, b), symbolAt(2, c), chance);
-                }
-            }
-        }
-        return (double) payout / (FACES * FACES * FACES);
+        return returnRate(jackpotChance, 1.0);
+    }
+
+    public static double returnRate(double jackpotChance, double prizeChance) {
+        return (WEIGHTS.jackpotPayout * clampChance(jackpotChance)
+                + WEIGHTS.otherPayout * clampChance(prizeChance)) / OUTCOMES;
     }
 
     public static double hitRate() {
@@ -123,21 +130,12 @@ public final class SlotMachineGame {
     }
 
     public static double hitRate(double jackpotChance) {
-        double chance = clampChance(jackpotChance);
-        double hits = 0.0;
-        for (int a = 0; a < FACES; a++) {
-            for (int b = 0; b < FACES; b++) {
-                for (int c = 0; c < FACES; c++) {
-                    int x = symbolAt(0, a);
-                    int y = symbolAt(1, b);
-                    int z = symbolAt(2, c);
-                    if (adjustedMultiplier(x, y, z, chance) > 0) {
-                        hits += x == SEVEN && y == SEVEN && z == SEVEN ? chance : 1.0;
-                    }
-                }
-            }
-        }
-        return (double) hits / (FACES * FACES * FACES);
+        return hitRate(jackpotChance, 1.0);
+    }
+
+    public static double hitRate(double jackpotChance, double prizeChance) {
+        return (WEIGHTS.jackpotHits * clampChance(jackpotChance)
+                + WEIGHTS.otherHits * clampChance(prizeChance)) / OUTCOMES;
     }
 
     public static double tripleRate() {
@@ -145,26 +143,62 @@ public final class SlotMachineGame {
     }
 
     public static double tripleRate(double jackpotChance) {
-        double chance = clampChance(jackpotChance);
-        double triples = 0.0;
+        return tripleRate(jackpotChance, 1.0);
+    }
+
+    public static double tripleRate(double jackpotChance, double prizeChance) {
+        return (WEIGHTS.jackpotTriples * clampChance(jackpotChance)
+                + WEIGHTS.otherTriples * clampChance(prizeChance)) / OUTCOMES;
+    }
+
+    /** Probability of one exclusive payout line, after ordered matching and retention. */
+    public static double probability(Row row, double jackpotChance, double prizeChance) {
+        if (row.multiplier() == 0) return 1.0 - hitRate(jackpotChance, prizeChance);
+        for (int i = 0; i < PAYTABLE.length; i++) {
+            if (PAYTABLE[i].equals(row)) {
+                double retention = row.multiplier() == 100 ? jackpotChance : prizeChance;
+                return WEIGHTS.rowHits[i] * clampChance(retention) / OUTCOMES;
+            }
+        }
+        return 0.0;
+    }
+
+    /** Enumerate the fixed strip/paytable once, rather than on every GUI or odds request. */
+    private static Weights calculateWeights() {
+        int jackpotPayout = 0, otherPayout = 0, jackpotHits = 0, otherHits = 0;
+        int jackpotTriples = 0, otherTriples = 0;
+        int[] rowHits = new int[PAYTABLE.length];
         for (int a = 0; a < FACES; a++) {
             for (int b = 0; b < FACES; b++) {
                 for (int c = 0; c < FACES; c++) {
                     int x = symbolAt(0, a);
-                    if (x == symbolAt(1, b) && x == symbolAt(2, c)
-                            && (x != SEVEN || chance > 0.0)) {
-                        triples += x == SEVEN ? chance : 1.0;
+                    int y = symbolAt(1, b);
+                    int z = symbolAt(2, c);
+                    Row row = evaluate(x, y, z);
+                    int multiplier = row.multiplier;
+                    for (int i = 0; i < PAYTABLE.length; i++) {
+                        if (PAYTABLE[i].equals(row)) { rowHits[i]++; break; }
+                    }
+                    if (multiplier == 100) {
+                        jackpotPayout += multiplier;
+                        jackpotHits++;
+                    } else if (multiplier > 0) {
+                        otherPayout += multiplier;
+                        otherHits++;
+                    }
+                    if (x == y && x == z) {
+                        if (x == SEVEN) jackpotTriples++;
+                        else otherTriples++;
                     }
                 }
             }
         }
-        return (double) triples / (FACES * FACES * FACES);
+        return new Weights(jackpotPayout, otherPayout, jackpotHits, otherHits,
+                jackpotTriples, otherTriples, rowHits);
     }
 
-    private static double adjustedMultiplier(int a, int b, int c, double jackpotChance) {
-        int multiplier = evaluate(a, b, c).multiplier;
-        return a == SEVEN && b == SEVEN && c == SEVEN ? multiplier * jackpotChance : multiplier;
-    }
+    private record Weights(int jackpotPayout, int otherPayout, int jackpotHits, int otherHits,
+                           int jackpotTriples, int otherTriples, int[] rowHits) {}
 
     private static double clampChance(double chance) {
         return Double.isNaN(chance) || Double.isInfinite(chance)

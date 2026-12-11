@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,6 +37,8 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
     private Msg msg;
     private Ranking rank;
     private Ledger ledger;
+    private DailyLimit dailyLimit;
+    private AccountLevelGate accountLevels;
     private Points points;
     private Shop shop;
     private ChatInput chat;
@@ -89,6 +92,10 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
     /** 消费流水文件（一局一行，按天分文件）。 */
     public Ledger ledger() {
         return ledger;
+    }
+
+    DailyLimit dailyLimit() {
+        return dailyLimit;
     }
 
     /** 消费积分。 */
@@ -147,6 +154,11 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         getLogger().info("经济接入：" + eco.providerName());
 
         msg = new Msg(config.prefix);
+        accountLevels = new AccountLevelGate(getLogger());
+        getLogger().info("参与条件：KUAccount 账号等级达到 " + AccountLevelGate.REQUIRED_LEVEL + " 级");
+        if (!getServer().getPluginManager().isPluginEnabled("KUAccount")) {
+            getLogger().warning("未启用 KUAccount，暂不受理游戏投入；账号服务恢复后自动重新校验");
+        }
         chat = new ChatInput(this);
         // 手工改过的数据文件优先，必须在任何 load 之前替换：
         // 以前这行排得很靠后，points.load() 比它早 17 行，等于积分那份 pending
@@ -155,6 +167,8 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         // 流水与积分要先于游戏任务就位：玩家第一局结算就会用到
         ledger = new Ledger(this);
         ledger.start();
+        dailyLimit = new DailyLimit(new File(getDataFolder(), "daily-spend.yml"), this, getLogger());
+        dailyLimit.load(LocalDate.now());
         titles = new PlayerTitleBridge(this);
         titles.start();
         points = new Points(this);
@@ -205,6 +219,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             if (titles != null) {
                 titles.tick();
             }
+            if (dailyLimit != null) {
+                dailyLimit.tick();
+            }
             if (++auditTick % AUDIT_EVERY == 0) {
                 logEntityAudit();
             }
@@ -232,6 +249,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         }
         if (points != null) {
             points.saveNow();
+        }
+        if (dailyLimit != null) {
+            dailyLimit.saveNow();
         }
         if (titles != null) {
             titles.close();
@@ -447,7 +467,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
      *
      * @return 真正扣到钱返回 true；任何一步不过都返回 false（界面留在原地让玩家改注额）
      */
-    private boolean charge(Player player, Machine machine, int bet) {
+    private boolean charge(Player player, Machine machine, int bet, LocalDate chargeDay) {
         if (Sched.folia()) {
             org.bukkit.Location location = machine.at();
             if (location == null || !Bukkit.isOwnedByCurrentRegion(location)) {
@@ -460,9 +480,10 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             return false;
         }
         if (!player.hasPermission("minevegascasino.use")) {
-            msg.send(player, "&c你没有使用赌场机器的权限。");
+            msg.send(player, "&c你没有使用游艺中心机器的权限。");
             return false;
         }
+        if (!canParticipate(player)) return false;
         if (machine.busy) {
             msg.send(player, config.msgSpinning);
             return false;
@@ -484,9 +505,8 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             msg.send(player, "&c离机器太远了，走到机器旁边再玩。");
             return false;
         }
-        if (!eco.take(player, bet)) {
-            msg.send(player, "&c扣款失败，请稍后再试。");
-            getLogger().warning("[扣款失败] " + player.getName() + " 注额 " + bet + " @ " + machine.name);
+        if (!takeGameFunds(player, bet, "投入", chargeDay)) {
+            getLogger().warning("[投入未受理] " + player.getName() + " 投入额 " + bet + " @ " + machine.name);
             return false;
         }
         return true;
@@ -501,7 +521,8 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
      * 玩家就会白丢一次注额、机器还会永久锁在 busy 上。这里统一兜住：失败必退款、必解锁。</p>
      */
     private boolean play(Player player, Machine machine, int bet, Runnable start) {
-        if (!charge(player, machine, bet)) {
+        LocalDate chargeDay = LocalDate.now();
+        if (!charge(player, machine, bet, chargeDay)) {
             return false;
         }
         try {
@@ -511,13 +532,57 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         } catch (Throwable t) {
             machine.busy = false;
             getLogger().log(java.util.logging.Level.SEVERE,
-                    "[开局失败] " + player.getName() + " @" + machine.name + " 注额 " + bet + " 已回滚", t);
+                    "[开局失败] " + player.getName() + " @" + machine.name + " 投入额 " + bet + " 已回滚", t);
             boolean back = eco.give(player, bet);
+            if (back && dailyLimit != null) {
+                dailyLimit.rollback(player.getUniqueId(), bet, chargeDay);
+            }
             msg.send(player, back
-                    ? "&c开局出了点问题，注额 &f" + bet + " &cKU币已经退回。"
-                    : "&c开局出了点问题，注额退回失败，请联系管理员。");
+                    ? "&c开局出了点问题，投入额 &f" + bet + " &cKU币已经退回。"
+                    : "&c开局出了点问题，投入额退回失败，请联系管理员。");
             return false;
         }
+    }
+
+    boolean canParticipate(Player player) {
+        AccountLevelGate.Decision decision = accountLevels == null
+                ? new AccountLevelGate.Decision(-1) : accountLevels.check(player.getUniqueId());
+        if (decision.allowed()) return true;
+        Sched.player(this, player, () -> msg.send(player, decision.denialMessage()));
+        return false;
+    }
+
+    /** Check account eligibility, then reserve the daily allowance before withdrawing KU币. */
+    boolean takeGameFunds(Player player, long amount, String insufficientText) {
+        return takeGameFunds(player, amount, insufficientText, LocalDate.now());
+    }
+
+    boolean takeGameFunds(Player player, long amount, String insufficientText, LocalDate today) {
+        if (!canParticipate(player)) return false;
+        if (amount <= 0L || !eco.has(player, amount)) {
+            msg.send(player, "&cKU币不足以支付本次" + insufficientText + "。");
+            return false;
+        }
+        long limit = config.dailySpendLimit;
+        if (dailyLimit == null || !dailyLimit.reserve(player.getUniqueId(), amount, limit, today)) {
+            long used = dailyLimit == null ? 0L : dailyLimit.spent(player.getUniqueId(), today);
+            long remaining = Math.max(0L, limit - Math.min(limit, used));
+            msg.send(player, "&c本次需投入 &e" + MachineManager.fmt(amount)
+                    + "&c，今日累计已投入 &e" + MachineManager.fmt(used)
+                    + "&c/&e" + MachineManager.fmt(limit) + "&c KU币，剩余 &e"
+                    + MachineManager.fmt(remaining) + "&c KU币；服务器日期每日 00:00 重置。");
+            return false;
+        }
+        if (!eco.take(player, amount)) {
+            dailyLimit.rollback(player.getUniqueId(), amount, today);
+            msg.send(player, "&c扣款失败，请稍后再试。");
+            return false;
+        }
+        return true;
+    }
+
+    void releaseDailySpend(UUID playerId, long amount, LocalDate day) {
+        if (dailyLimit != null) dailyLimit.rollback(playerId, amount, day);
     }
 
     private boolean startSlot(Player player, Machine machine) {
@@ -525,8 +590,9 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         return play(player, machine, bet, () -> {
             // 调试挂着的「下一把必中」在这里取用：扣款已经成功，取完即删
             Debug.Entry dbg = debug.take(player.getUniqueId(), machine);
+            SlotConfig cfg = config;
             SlotMachineGame.Spin spin = dbg == null
-                    ? SlotMachineGame.spin(random, config.slotJackpotChance)
+                    ? SlotMachineGame.spin(random, cfg.slotJackpotChance, cfg.slotPrizeChance)
                     : Debug.slotResult(dbg);
             new SpinTask(this, machine, player, bet, spin).begin();
         });
@@ -876,6 +942,15 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
      * 新默认键合并进已经存在的 config.yml，因此旧服会一直缺少 10000 档。
      */
     private void migrateBetTiers() {
+        boolean configChanged = Wording.migrate(getConfig());
+        if (!getConfig().isSet("limits.daily-spend")) {
+            getConfig().set("limits.daily-spend", 100_000L);
+            configChanged = true;
+        }
+        if (configChanged) {
+            saveConfig();
+            getLogger().info("[配置] 已迁移游艺展示文案并补全每日投入额度；称号 ID、玩家进度与经济配置保留");
+        }
         List<Integer> tiers = getConfig().getIntegerList("bet.tiers");
         if (!tiers.isEmpty() && tiers.contains(10000)) {
             return;
@@ -897,10 +972,10 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
             return;
         }
         getLogger().info(String.format(
-                "老虎机 · 默认 8×8×8 停位表 · 回收率 %.2f%% · 中奖率 %.2f%% · 三连率 %.2f%%",
-                SlotMachineGame.returnRate(config.slotJackpotChance) * 100,
-                SlotMachineGame.hitRate(config.slotJackpotChance) * 100,
-                SlotMachineGame.tripleRate(config.slotJackpotChance) * 100));
+                "转轴机 · 默认 8×8×8 停位表 · 回收率 %.2f%% · 奖励命中率 %.2f%% · 三连率 %.2f%%",
+                SlotMachineGame.returnRate(config.slotJackpotChance, config.slotPrizeChance) * 100,
+                SlotMachineGame.hitRate(config.slotJackpotChance, config.slotPrizeChance) * 100,
+                SlotMachineGame.tripleRate(config.slotJackpotChance, config.slotPrizeChance) * 100));
         getLogger().info(String.format(
                 "命运之轮 · 回收率 %.2f%% · 空转 %.0f%% · 有回报 %.0f%% · 赚到 %.0f%%（盘面倍率原样，除数 %d）",
                 WheelTable.rtp(config.wheelDivisor) * 100,
@@ -909,7 +984,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
         getLogger().info(String.format(
                 "鸭子赛跑 · 回收率 %.2f%%（冠军 %d%% / 亚军 %d%%）",
                 (config.derbyChampion + config.derbySecond) / 4.0, config.derbyChampion, config.derbySecond));
-        getLogger().info("赌场机器就绪：" + machines.all().size() + " 台 · 注额档位 " + config.tiers
+        getLogger().info("游艺中心机器就绪：" + machines.all().size() + " 台 · 投入额档位 " + config.tiers
                 + " · 默认 " + config.defaultBet);
         if (rank != null) {
             int boards = 0;
@@ -921,7 +996,7 @@ public final class MineKUCasinoPlugin extends JavaPlugin {
                 }
                 rows += n;
             }
-            getLogger().info("豪客榜 " + (config.rankEnabled ? "已开启（机器面板内，前 "
+            getLogger().info("参与榜 " + (config.rankEnabled ? "已开启（机器面板内，前 "
                     + config.rankSize + " 名）" : "已关闭") + " · 有记录 " + boards + " 台 / " + rows + " 人");
         }
         if (points != null) {

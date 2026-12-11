@@ -316,8 +316,12 @@ public final class Stats {
         if (name == null || name.isEmpty()) {
             return null;
         }
-        // 「财富轮盘」里也含「轮盘」，所以先认它
-        if (name.contains("财富轮盘") || name.contains("转盘")) {
+        // 新显示名也要与旧流水兼容；先识别色彩转盘，避免被通用「转盘」归入 wheel。
+        if (name.contains("色彩转盘")) {
+            return Machine.Kind.ROULETTE;
+        }
+        if (name.contains("财富轮盘") || name.contains("幸运转盘")
+                || name.contains("命运之轮") || name.contains("转盘")) {
             return Machine.Kind.WHEEL;
         }
         if (name.contains("扑克") || name.contains("德州")) {
@@ -326,7 +330,7 @@ public final class Stats {
         if (name.contains("轮盘")) {
             return Machine.Kind.ROULETTE;
         }
-        if (name.contains("老虎") || name.contains("一号机")) {
+        if (name.contains("老虎") || name.contains("转轴机") || name.contains("一号机")) {
             return Machine.Kind.SLOT;
         }
         if (name.contains("弹珠")) {

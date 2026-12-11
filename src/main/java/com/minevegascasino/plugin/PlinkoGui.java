@@ -50,16 +50,11 @@ public final class PlinkoGui {
 
         int bet = plugin.betOf(player);
 
-        inv.setItem(0, WheelGui.item(Material.BOOK, "&e&l怎么玩", List.of(
-                "&7点「放球」，一颗球从顶上落下",
-                "&7球在八行钉子里左右弹，落进下面的口袋",
-                "&7掉进哪个口袋就按口袋上的数字派彩",
-                "",
-                "&7左边那张卡是九个口袋的倍率，从左到右")));
+        OddsGui.addEntry(inv);
 
         inv.setItem(4, WheelGui.item(Material.SUNFLOWER, "&6&l弹珠台", List.of(
                 "&7你的KU币：&f" + WheelGui.fmt(plugin.eco().balance(player)),
-                "&7当前注额：&e" + bet,
+                "&7当前投入额：&e" + bet,
                 "",
                 "&7本机累计：&f" + machine.spins + " &7球 / 投入 &f" + WheelGui.fmt(machine.moneyIn)
                         + " &7/ 派出 &f" + WheelGui.fmt(machine.moneyOut),
@@ -83,12 +78,12 @@ public final class PlinkoGui {
             double p = PlinkoTable.probability(k);
             pockets.add("&8· &7第" + (k + 1) + "格 &e" + PlinkoTable.multiplierText(k) + "x"
                     + " &8· &7命中 " + String.format("%.2f%%", p * 100)
-                    + " &8· &7押 &f" + bet + " &7得 &f" + PlinkoTable.payout(bet, k));
+                    + " &8· &7投入 &f" + bet + " &7得 &f" + PlinkoTable.payout(bet, k));
         }
         inv.setItem(18, WheelGui.item(Material.PAPER, "&e&l九格口袋", pockets));
 
         inv.setItem(WheelGui.ACTION_SLOT, WheelGui.item(Material.GOLD_INGOT, "&6&l放球", List.of(
-                "&7注额 &e" + bet + " &7KU币",
+                "&7投入额 &e" + bet + " &7KU币",
                 "",
                 "&8点一下球就从顶上落下，落点在松手前已定好")));
 

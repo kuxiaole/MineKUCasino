@@ -16,11 +16,11 @@ public final class SlotConfig {
 
     public String label = "&6&lMineKU Casino &7&o右键开始";
     public String labelWheel = "&6&l命运之轮 &7&o右键开始";
-    public String labelDerby = "&6&l鸭子赛跑 &7&o右键押注";
+    public String labelDerby = "&6&l鸭子赛跑 &7&o右键参与";
     public String labelPlinko = "&6&l弹珠台 &7&o右键放球";
-    public String labelRoulette = "&6&l轮盘赌桌 &7&o右键押注";
+    public String labelRoulette = "&6&l色彩转盘 &7&o右键参与";
     public String labelBlackjack = "&6&l二十一点 &7&o右键坐下";
-    public String labelPoker = "&6&l德州扑克 &7&o右键入座";
+    public String labelPoker = "&6&l扑克对战 &7&o右键入座";
 
     /**
      * 轮盘除数：派彩 = 注 * 扇区值 / divisor。
@@ -33,8 +33,12 @@ public final class SlotConfig {
 
     public List<Integer> tiers = new ArrayList<>(List.of(10, 50, 100, 500, 1000, 10000));
     public int defaultBet = 50;
+    /** 每位玩家每日最多累计投入的 KU币；返还和奖励不冲减已用额度。 */
+    public long dailySpendLimit = 100_000L;
     /** 777 最高奖结果的保留概率；默认是原始概率的三分之一。 */
     public double slotJackpotChance = 1.0 / 3.0;
+    /** 777 以外各档奖的保留概率；默认下调四分之一。 */
+    public double slotPrizeChance = 0.75;
     /** 派彩倍数达到这个值就全服播报（0 = 关闭播报）。 */
     public double broadcastMin = 5.0;
 
@@ -46,7 +50,7 @@ public final class SlotConfig {
     public String msgSpinning = "&e这台机器正在转动，稍等这一摇结束。";
     public String msgBusy = "&e你手上还有一摇没结算完。";
     public String msgWin = "&a{line} &f{pay} &aKU币";
-    public String msgLose = "&7空转，这次没有回奖。";
+    public String msgLose = "&7空转，这次没有返还。";
     public final List<String> warnings = new ArrayList<>();
 
     // ---- 机器面板里的豪客榜 ----
@@ -54,7 +58,7 @@ public final class SlotConfig {
     /** 只显示前几名（1..Ranking.MAX_SIZE）。 */
     public int rankSize = 10;
     /** 一个人都没玩过时显示这一行。 */
-    public String rankNoData = "&8还没有人在这里下过注";
+    public String rankNoData = "&8还没有人在这里参与过";
 
     // ---- 消费流水（plugins/MineKUCasino/ledger/<日期>.csv） ----
     public boolean ledgerEnabled = true;
@@ -100,9 +104,9 @@ public final class SlotConfig {
     // ---- PlayerTitle 联动 ----
     public boolean titlesEnabled = true;
     public long titleGodThreshold = 500_000L;
-    public String titleGodName = "§6§l赌神";
+    public String titleGodName = "§6§l游艺之星";
     public long titleGamblerLossThreshold = 100_000L;
-    public String titleGamblerName = "§c§l赌徒";
+    public String titleGamblerName = "§c§l历练者";
 
     public void load(FileConfiguration cfg, Logger log) {
         warnings.clear();
@@ -117,7 +121,7 @@ public final class SlotConfig {
 
         wheelDivisor = cfg.getInt("wheel.divisor", wheelDivisor);
         if (wheelDivisor < 1) {
-            warnings.add("wheel.divisor=" + wheelDivisor + " 非法，已改回 4（盘面数字原样派彩）");
+            warnings.add("wheel.divisor=" + wheelDivisor + " 非法，已改回 4（盘面数字原样返还）");
             wheelDivisor = 4;
         } else if (wheelDivisor != 4) {
             warnings.add("wheel.divisor=" + wheelDivisor + " ≠ 4：盘面印的倍率会和实付对不上"
@@ -132,6 +136,13 @@ public final class SlotConfig {
             warnings.add("slot.jackpot-chance=" + slotJackpotChance
                     + " 非法，已改回 0.333333（原始最高奖概率的三分之一）");
             slotJackpotChance = 1.0 / 3.0;
+        }
+
+        slotPrizeChance = cfg.getDouble("slot.prize-chance", slotPrizeChance);
+        if (!Double.isFinite(slotPrizeChance) || slotPrizeChance < 0.0 || slotPrizeChance > 1.0) {
+            warnings.add("slot.prize-chance=" + slotPrizeChance
+                    + " 非法，已改回 0.75（非最高奖概率下调四分之一）");
+            slotPrizeChance = 0.75;
         }
 
         LinkedHashSet<Integer> tierSet = new LinkedHashSet<>();
@@ -155,6 +166,12 @@ public final class SlotConfig {
         if (!tiers.contains(defaultBet)) {
             warnings.add("bet.default=" + defaultBet + " 不在 tiers 里，已改成 " + tiers.get(0));
             defaultBet = tiers.get(0);
+        }
+
+        dailySpendLimit = cfg.getLong("limits.daily-spend", dailySpendLimit);
+        if (dailySpendLimit < 1L) {
+            warnings.add("limits.daily-spend=" + dailySpendLimit + " 无效，已恢复为 100000 KU币");
+            dailySpendLimit = 100_000L;
         }
 
         broadcastMin = Math.max(0.0, cfg.getDouble("broadcast.min-multiplier", broadcastMin));
@@ -206,7 +223,7 @@ public final class SlotConfig {
         msgWin = cfg.getString("msg.win", msgWin);
         msgLose = cfg.getString("msg.lose", msgLose);
         if (cfg.isConfigurationSection("symbols")) {
-            warnings.add("旧版 symbols 配置已忽略；老虎机符号、停位和赔率固定按 MineKU 默认规则运行");
+            warnings.add("旧版 symbols 配置已忽略；转轴机符号、停位和返还倍率固定按 MineKU 默认规则运行");
         }
     }
 

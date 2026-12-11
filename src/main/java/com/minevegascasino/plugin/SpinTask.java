@@ -101,7 +101,7 @@ public final class SpinTask implements Runnable, GameTask {
             tick();
         } catch (Throwable t) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "[赌场] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
+                    "[游艺中心] " + machine.name + " 动画异常，按中断处理（退款并解锁）", t);
             try {
                 abort();
             } catch (Throwable again) {
@@ -214,7 +214,7 @@ public final class SpinTask implements Runnable, GameTask {
                 machine.moneyOut += pay;
             } else {
                 plugin.getLogger().warning("[发奖失败] " + playerName + " 应得 " + pay
-                        + " KU币（机器 " + machine.name + "，注额 " + bet + "，倍率 " + multiplier
+                        + " KU币（机器 " + machine.name + "，投入额 " + bet + "，倍率 " + multiplier
                         + "）—— 这笔钱没发出去，需要人工补发");
             }
         }
@@ -243,7 +243,7 @@ public final class SpinTask implements Runnable, GameTask {
                             0.9f, 1.0f);
                 } else {
                     plugin.msg().send(p, cfg.msgLose);
-                    showResult(p, Msg.c("&8&l空　转"), Msg.c("&7这次没有回奖"));
+                    showResult(p, Msg.c("&8&l空　转"), Msg.c("&7这次没有返还"));
                     p.playSound(machine.center(p.getWorld()), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
                 }
             });
@@ -283,19 +283,16 @@ public final class SpinTask implements Runnable, GameTask {
         }
     }
 
-    /** 屏幕中央打一次结果（Title）。拿不到就静默跳过，聊天栏那条消息始终都在。 */
+    /** 仅从已有的玩家实体线程回调调用；不重复提交实体任务。 */
     private void showResult(Player p, String main, String sub) {
-        // Folia：Title 只能在玩家自己的线程上发；普通核心上这里是就地执行
-        Sched.player(plugin, p, () -> {
-            try {
-                p.showTitle(Title.title(
-                        LegacyComponentSerializer.legacySection().deserialize(Msg.c(main)),
-                        LegacyComponentSerializer.legacySection().deserialize(Msg.c(sub)),
-                        Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
-            } catch (Throwable ignored) {
-                // 客户端 / 服务端不支持 Title 时不影响结算
-            }
-        });
+        try {
+            p.showTitle(Title.title(
+                    LegacyComponentSerializer.legacySection().deserialize(Msg.c(main)),
+                    LegacyComponentSerializer.legacySection().deserialize(Msg.c(sub)),
+                    Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
+        } catch (Throwable ignored) {
+            // 客户端 / 服务端不支持 Title 时不影响结算
+        }
     }
 
     private void play(Sound sound, float volume, float pitch) {
@@ -337,12 +334,12 @@ public final class SpinTask implements Runnable, GameTask {
         }
         boolean refunded = plugin.eco().give(Bukkit.getOfflinePlayer(playerId), bet);
         plugin.getLogger().warning("[摇奖中断] " + playerName + " @ " + machine.name
-                + " 退还注额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
+                + " 退还投入额 " + bet + " KU币 -> " + (refunded ? "已退" : "退还失败，需人工补发"));
         Player p = online();
         if (p != null) {
             Sched.player(plugin, p, () -> plugin.msg().send(p, refunded
-                    ? "&e机器维护，这一摇已取消，注额 &f" + bet + " &eKU币已退回。"
-                    : "&c机器维护，这一摇已取消，但注额退回失败，请联系管理员。"));
+                    ? "&e机器维护，这一摇已取消，投入额 &f" + bet + " &eKU币已退回。"
+                    : "&c机器维护，这一摇已取消，但投入额退回失败，请联系管理员。"));
         }
     }
 }

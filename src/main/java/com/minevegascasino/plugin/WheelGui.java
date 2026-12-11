@@ -76,13 +76,11 @@ public final class WheelGui {
         double balance = plugin.eco().balance(player);
         int bet = plugin.betOf(player);
 
-        inv.setItem(0, item(Material.BOOK, "&e&l赔率表", List.of(
-                "&7点开看 16 格的倍率与概率",
-                "&8规则：指针停在哪一格，就按那格倍率派彩")));
+        OddsGui.addEntry(inv);
 
         inv.setItem(4, item(Material.SUNFLOWER, "&6&l命运之轮", List.of(
                 "&7你的KU币：&f" + fmt(balance),
-                "&7当前注额：&e" + bet,
+                "&7当前投入额：&e" + bet,
                 "&7最高可得：&e" + WheelTable.payout(bet, jackpotSegment(), cfg.wheelDivisor) + " &7KU币",
                 "",
                 "&7本机累计：&f" + machine.spins + " &7次 / 投入 &f" + fmt(machine.moneyIn)
@@ -101,7 +99,7 @@ public final class WheelGui {
         }
 
         inv.setItem(ACTION_SLOT, item(Material.GOLD_INGOT, "&6&l开　转", List.of(
-                "&7押 &e" + bet + " &7KU币，转一次",
+                "&7投入 &e" + bet + " &7KU币，转一次",
                 "",
                 "&8点一下就开始转动，结果在转之前已经定好")));
 
@@ -109,46 +107,7 @@ public final class WheelGui {
     }
 
     public static void openPaytable(MineKUCasinoPlugin plugin, Player player, Machine machine) {
-        SlotConfig cfg = plugin.cfg();
-        Holder holder = new Holder(Kind.PAYTABLE, machine);
-        Inventory inv = Bukkit.createInventory(holder, 54, Msg.c("&8命运之轮 · 赔率表"));
-        holder.bind(inv);
-
-        fillDark(inv);
-
-        inv.setItem(4, item(Material.SUNFLOWER, "&6&l16 格倍率", List.of(
-                "&7回收率：&f" + String.format("%.2f%%", WheelTable.rtp(cfg.wheelDivisor) * 100),
-                "&7有回报概率：&f" + String.format("%.1f%%", WheelTable.hitRate() * 100),
-                "&7赚到概率：&f" + String.format("%.1f%%", WheelTable.profitRate(cfg.wheelDivisor) * 100))));
-
-        for (int s = 0; s < WheelTable.SEGMENTS; s++) {
-            int row = s / 8;
-            int col = s % 8;
-            int slot = 19 + row * 9 + col;
-            int q = WheelTable.quarters(s);
-            int kind = WheelTable.kindOf(q);
-            Material mat = switch (kind) {
-                case WheelTable.JACKPOT -> Material.NETHER_STAR;
-                case WheelTable.WIN -> Material.GOLD_BLOCK;
-                case WheelTable.PUSH -> Material.GOLD_NUGGET;
-                case WheelTable.PARTIAL -> Material.GOLD_INGOT;
-                default -> Material.COAL;
-            };
-            List<String> lore = new ArrayList<>();
-            lore.add("&7倍率：&e" + WheelTable.multiplierText(s, cfg.wheelDivisor));
-            lore.add("&7权重：&f" + WheelTable.weight(s) + " &8/ " + WheelTable.TOTAL_WEIGHT);
-            lore.add("&7概率：&f" + String.format("%.2f%%", WheelTable.weight(s) * 100.0 / WheelTable.TOTAL_WEIGHT));
-            if (q > 0) {
-                lore.add("");
-                lore.add("&7押 &f" + cfg.defaultBet + " &7可得 &e"
-                        + WheelTable.payout(cfg.defaultBet, s, cfg.wheelDivisor) + " &7KU币");
-            }
-            inv.setItem(slot, item(mat, "&e第 " + (s + 1) + " 格", lore));
-        }
-
-        inv.setItem(40, item(Material.ARROW, "&a返回", List.of()));
-        inv.setItem(44, item(Material.BARRIER, "&c关闭", List.of()));
-        player.openInventory(inv);
+        OddsGui.open(plugin, player, machine.kind, machine, false);
     }
 
     private static int jackpotSegment() {
@@ -199,7 +158,7 @@ public final class WheelGui {
     static ItemStack betButton(boolean selected, int index, int tier, List<String> extra) {
         Material mat = BET_ICONS[Math.min(Math.max(index, 0), BET_ICONS.length - 1)];
         List<String> lore = new ArrayList<>(4);
-        lore.add(selected ? "&a▶ 当前注额" : "&7点一下换成 &f" + money(tier) + " &7KU币");
+        lore.add(selected ? "&a▶ 当前投入额" : "&7点一下换成 &f" + money(tier) + " &7KU币");
         if (extra != null) {
             lore.addAll(extra);
         }
